@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Token 用量看板</title>
+<script src="echarts.min.js"></script>
+<script src="data.js"></script>
+<style>
+  :root{
+    color-scheme:light;
+    --ink:#182639;--body:#3d5169;--muted:#63758c;--sub:var(--muted);
+    --accent:#de6b29;--brand:#b64d11;--tint:#fff0e5;--wash:#f0f4f9;--line:#e1e7ef;
+    --outer:22px;--gap:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  html,body{height:100%;overflow:hidden}
+  body{background:linear-gradient(144deg,#f3f7fc,#edf2f8 75%);color:var(--ink);font:13px/1.4 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer;white-space:nowrap;border:0;background:none}
+  button:disabled{opacity:.65;cursor:default}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+  .wrap{display:flex;flex-direction:column;height:100vh;gap:var(--gap);padding:30px var(--outer) 18px}
+  header,.filters,.seg,.dates,.window-minimize,.usage-bar,.usage-status,.filter-strip,.status,.usage-action,.fam,.search,.filter-top,.model-actions,.chart-head,.pop-title,.ctl,.crow,.pill,#chipFold{display:flex;align-items:center}
+  header{gap:9px;user-select:none;-webkit-user-select:none}
+  h1{font-size:19px;letter-spacing:.1px;white-space:nowrap;font-weight:680}
+  header img{width:28px;height:28px;border-radius:7px}
+  .native header img,html:not(.native) #overview,html:not(.native) .window-minimize{display:none}
+  .filters{margin-left:auto;gap:12px}
+  .dates{gap:5px;color:var(--muted);font-size:12px}
+  .window-minimize,#chipFold,input[type=date]{height:32px;border:1px solid #d9e1ec;border-radius:9px;background:#ffffffec;color:var(--body);font-size:12px;font-weight:500}
+  .window-minimize,#chipFold{padding:0 10px;justify-content:center;gap:6px}
+  #overview{margin-right:4px;padding:0 12px}
+  #windowMinimize,#windowQuit{width:32px;padding:0}
+  .window-minimize:hover,#chipFold:hover,.window-minimize[aria-expanded=true],#chipFold.active,#chipFold[aria-expanded=true]{color:var(--brand);border-color:#edc4aa;background:#fff9f4}
+  #windowQuit:hover{color:#bb3328;border-color:#eca6a1;background:#fff4f3}
+  input[type=date]{width:118px;min-width:0;text-align:center;padding:0 7px;font-size:11.5px}
+  input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;margin:0;width:12px;padding:0;opacity:.6}
+  .seg{background:#e3eaf3;border-radius:10px;padding:3px}
+  .seg button{font-size:12px;color:#50627a;border-radius:7px;padding:5px 13px}
+  .seg button:hover,.status:hover,.status[aria-expanded=true],#selSummary:hover{color:var(--brand)}
+  .seg button.on{background:#fff;font-weight:600;color:var(--brand);box-shadow:0 1px 4px #1f36551c}
+  .usage-bar{justify-content:space-between;gap:12px}
+  .filter-strip,.usage-status{gap:11px;font-size:12px;color:var(--muted)}
+  #chipFold .chev{width:13px;height:13px}
+  #chipFold[aria-expanded=true] .chev{transform:rotate(180deg)}
+  #selSummary{max-width:27vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .status{gap:6px}
+  .status.warn,.status.busy{color:var(--brand)}
+  .usage-action{gap:6px;height:32px;background:var(--accent);color:white;font-weight:600;padding:0 13px;border-radius:9px;box-shadow:0 2px 5px #bd551322,inset 0 0 0 1px #c3591c44}
+  .usage-action:hover{background:#c9591c}
+  .usage-action:disabled svg{animation:spin 1.4s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .kpis,.main{display:grid;gap:var(--gap)}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kpi,.card{min-width:0;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 10px #1e3b6406,0 1px 2px #1e3b6405}
+  .kpi{position:relative;padding:15px 17px}
+  .kpi .label{display:flex;align-items:center;justify-content:space-between;color:var(--body);font-size:12px;font-weight:550}
+  .kpi .value{font-size:27px;letter-spacing:-.55px;font-weight:670;line-height:1.25;margin:4px 0}
+  .kpi .hint{font-size:11px;color:var(--muted);white-space:nowrap}
+  .spark{position:absolute;top:36px;right:16px;width:28%;height:31px;opacity:.9}
+  .main{flex:1;min-height:0;grid-template-columns:minmax(0,1.75fr) minmax(360px,1fr)}
+  .card{padding:16px 18px 12px;display:flex;flex-direction:column;min-height:0}
+  .card h2{font-size:14px;font-weight:650;color:var(--ink)}
+  .card h2 small{margin-left:9px;color:var(--muted);font-weight:400;font-size:11px}
+  .chart-head{justify-content:space-between;gap:8px}
+  .chart-head .seg{background:var(--wash);padding:2px;border-radius:8px}
+  .chart-head .seg button{padding:4px 11px;border-radius:6px;font-size:11.5px}
+  #chartKeys{display:flex;flex-wrap:wrap;gap:3px 4px;margin:9px -4px 5px}
+  .pill{font-size:12px;color:var(--body);gap:5px;padding:3px 6px;border-radius:6px}
+  .pill:hover,.pill.active{background:var(--wash);color:var(--ink)}
+  .key-dot{display:block;width:9px;height:9px;flex:none;border-radius:2.5px;background:var(--tone)}
+  .chart-tip-line .key-dot{display:inline-block}
+  .chart-area{position:relative;min-height:0;flex:1}
+  #dailyChart{position:absolute;inset:0;width:100%;height:100%}
+  .empty{position:absolute;inset:0;display:grid;place-content:center;background:white;color:var(--muted);gap:8px;text-align:center;font-size:12px}
+  .model-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:1px;padding:0 1px 2px;scrollbar-width:thin;scrollbar-color:#d9dce4 transparent}
+  .model-list::-webkit-scrollbar,#chips::-webkit-scrollbar{width:5px}
+  .model-list::-webkit-scrollbar-thumb,#chips::-webkit-scrollbar-thumb{border-radius:9px;background:#d7dbe2}
+  .mrow .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mrow:hover .name{color:var(--brand)}
+  .mrow .track,.mrow .fill{display:block;border-radius:3px;overflow:hidden}
+  .mrow .fill{height:100%;min-width:2px}
+  .vendor-legend{display:grid;grid-template-columns:1fr;gap:7px 12px;align-content:center}
+  .vendor-legend.wide{grid-template-columns:1.12fr 1fr;grid-template-rows:repeat(var(--rows),auto);grid-auto-flow:column;gap:9px}
+  .ranking-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;flex:none}
+  .ranking-heading h2{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:650;color:var(--ink)}
+  .ranking-scope{font-size:11px;color:var(--sub);white-space:nowrap}
+  .vendor-overview{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:10px;margin:5px 0 10px;flex:none}
+  .vendor-donut{height:132px;position:relative;min-width:0}
+  #vendorChart{width:100%;height:100%}
+  .donut-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none}
+  .donut-center strong{font-size:20px;font-weight:700;letter-spacing:-.6px;font-variant-numeric:tabular-nums;color:#303646}
+  .donut-center span{font-size:10px;color:var(--sub);margin-top:3px}
+  .vendor-legend{min-width:0;padding-right:1px}
+  .vendor-key{display:flex;align-items:center;gap:4px;border:0;background:transparent;padding:0;font:inherit;cursor:pointer;text-align:left;color:#656c78;min-width:0}
+  .vendor-key:hover{color:var(--brand)}.vendor-key .key-dot{width:7px;height:7px;border-radius:50%;flex:none}
+  .vendor-key .key-name{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vendor-key .key-share{margin-left:auto;font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums;flex:none}
+  .ranking-labels{display:flex;justify-content:space-between;gap:8px;padding:11px 0 8px;border-top:1px solid #eeefef;font-size:11px;color:var(--sub);flex:none}
+  .ranking-footnote{font-size:10.5px;color:var(--sub);border-top:1px solid #eeefef;padding-top:9px;margin-top:8px;flex:none;display:flex;justify-content:space-between;gap:8px}
+  .ranking-empty{padding:22px 8px;text-align:center;color:#979da6;font-size:11px}
+  .vgroup{border:1px solid transparent;border-radius:10px;flex:none;transition:background .15s,border-color .15s}
+  .vgroup:hover,.vgroup:not(.collapsed){background:#f8f9fc;border-color:#edf0f6}
+  .vhead{display:block;width:100%;border:0;background:transparent;padding:8px;text-align:left;cursor:pointer;font:inherit;border-radius:9px}
+  .vhead:focus-visible,.vendor-key:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .vtop{display:flex;align-items:center;gap:8px;min-width:0}
+  .vhead .vindex{width:15px;color:#8995a8;font-size:10px;font-variant-numeric:tabular-nums;flex:none}
+  .vhead .vdot{width:7px;height:7px;border-radius:50%;flex:none}
+  .vhead .vname{font-weight:550;font-size:12px;color:#424957;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vhead .vchev{width:9px;height:9px;color:#a9afb9;flex:none;transition:transform .18s ease}
+  .vgroup.collapsed .vchev{transform:rotate(-90deg)}
+  .vhead .vstats{display:flex;align-items:baseline;gap:9px;margin-left:auto;flex:none}
+  .vhead .vtot{font-size:12px;color:#343b4b;font-weight:650;font-variant-numeric:tabular-nums}
+  .vhead .vpct{font-size:10px;color:var(--sub);min-width:33px;text-align:right;font-variant-numeric:tabular-nums}
+  .vendor-track{display:block;height:5px;background:#eef2f7;border-radius:99px;overflow:hidden;margin:8px 0 0 23px}
+  .vendor-fill{display:block;height:100%;min-width:3px;border-radius:99px;background:var(--tone);transition:width .3s ease}
+  .vrows{display:flex;flex-direction:column;gap:9px;margin:1px 8px 12px 31px;padding:12px 0 0;border-top:1px dashed #e5e8ed}
+  .vgroup.collapsed .vrows{display:none}
+  .vrows .mrow{display:block;min-width:0;width:100%}
+  .mmeta{display:flex;align-items:baseline;gap:8px;margin-bottom:5px;text-align:left}
+  .vrows .mrow .name{width:auto;flex:1;min-width:0;font-size:10.5px;color:#6c7482}
+  .vrows .mrow .num{width:auto;font-size:10px;color:#777f8e}
+  .vrows .mrow .track{height:4px;background:#f0f1f4}
+  .vrows .mrow .fill{border-radius:99px}
+  .anchor{position:relative}
+  .pop{position:absolute;top:calc(100% + 9px);right:0;background:white;padding:14px;border:1px solid #dee3ea;box-shadow:0 8px 30px #1929451c,0 1px 6px #19294509;border-radius:14px;z-index:20}
+  .pop-title{justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:12px}
+  .text-action{color:var(--brand);font-size:12px;padding:3px 4px;border-radius:5px}
+  .text-action:hover{background:var(--tint)}
+  #sources{width:320px;padding:17px;font-size:12px;color:var(--muted);line-height:1.65}
+  #sources b{color:var(--ink);font-weight:600}
+  .source-row{display:flex;justify-content:space-between;gap:12px;margin:4px 0;color:var(--body)}
+  #sources p{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+  #filters{width:min(560px,82vw);padding:0;left:0;right:auto}
+  .filter-top{gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .search{background:var(--wash);color:var(--muted);padding:0 10px;border-radius:8px;gap:7px;flex:1;height:32px}
+  .search input{width:100%;outline:none;color:var(--ink);font-size:12px}
+  .search:focus-within{box-shadow:0 0 0 1.5px #e6a270}
+  #chips{max-height:calc(100vh - 278px);overflow:auto;padding:0 16px}
+  .fam{align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #eff1f5}
+  .fam:last-child{border:0}
+  .fam-group{width:102px;flex:none}
+  .fam-name{display:flex;align-items:center;gap:7px;color:var(--ink);height:26px;font-weight:590;font-size:12px}
+  .fam-name:hover,.only:hover{color:var(--brand)}
+  .only{font-size:11px;color:var(--muted);margin-left:15px}
+  .fam-models{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+  .chip{font-size:11.5px;padding:5px 9px;color:var(--muted);background:white;border-radius:7px;box-shadow:inset 0 0 0 1px var(--line);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .chip.on{color:#ab4a17;background:#fff4ec;box-shadow:inset 0 0 0 1px #ffe0c9}
+  .chip:hover{box-shadow:inset 0 0 0 1px #ee9b61}
+  .model-actions{gap:8px;border-top:1px solid var(--line);padding:10px 16px;color:var(--muted);font-size:12px}
+  .model-actions .btn{margin-left:auto;color:white;background:var(--accent);border:0;padding:0 19px;height:30px;border-radius:8px}
+  .model-actions .btn:hover{background:var(--brand)}
+  .model-actions .text-action{margin-left:6px}
+  .chart-tip-head,.chart-tip-line{display:flex;align-items:center;justify-content:space-between;gap:18px;line-height:21px}
+  .chart-tip-head{border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:5px;font-weight:600}
+  .chart-tip-line span{max-width:300px;overflow:hidden;text-overflow:ellipsis}
+  .chart-tip-line i{margin-right:6px}
+
+  .search input{border:0;background:transparent;outline:none;min-width:0}
+  .search input:focus-visible{outline:none}
+  .console{position:fixed;top:72px;right:var(--outer);width:min(820px,94vw);padding:16px 18px}
+  .crow{gap:14px;margin-top:12px;justify-content:space-between}
+  .crow:first-child{margin:0}
+  .crow .grp{font-weight:600;width:46px;font-size:12px}
+  .crow .tip{color:var(--muted);font-size:11.5px}
+  .ctl{gap:7px;color:var(--muted);font-size:12px}
+  .ctl input[type=range]{width:75px;accent-color:var(--accent)}
+  .ctl input[type=number]{width:59px;background:var(--wash);border:1px solid var(--line);border-radius:6px;padding:5px 7px;color:var(--ink)}
+  @media(max-width:1150px){
+    :root{--outer:16px;--gap:11px}
+    header,.filters{gap:8px}
+    h1{font-size:17px}
+    .seg button{padding:5px 10px}
+    .kpi{padding:13px 14px}
+    .kpi .value{font-size:24px}
+    .spark{right:12px;width:26%;top:33px;height:28px}
+    .card{padding:14px 13px 10px}
+    .vendor-overview{grid-template-columns:106px minmax(0,1fr);gap:6px}
+    .vendor-donut{height:116px}
+    .donut-center strong{font-size:17px}
+    .vendor-legend.wide{gap:8px}
+    .vendor-key{gap:3px}
+    .vendor-key .key-name,.vendor-key .key-share{font-size:10.5px;letter-spacing:-.1px}
+    .pill{font-size:11px;gap:4px;padding:3px}
+    #chartKeys{column-gap:1px}
+  }
+  @media(max-height:700px){
+    :root{--gap:10px}
+    .wrap{padding-top:28px;padding-bottom:12px}
+    .kpi{padding-top:10px;padding-bottom:10px}
+    .spark{top:30px}
+    .vendor-overview{margin:3px 0 6px}
+    .vendor-donut{height:114px}
+    .ranking-labels{padding:7px 0 4px}
+    .vhead{padding:6px 7px}
+  }
+  /* The macOS shell owns navigation, the page title, refresh and island settings. */
+  html:not(.embedded) .embedded-only,.embedded header>button,.embedded header>img,.embedded h1,
+  .embedded #gear,.embedded #usageRefresh,.embedded #usageFreshness{display:none}
+  html.embedded{--outer:20px;--gap:12px;--surface:#fff;--canvas:#f2f4f7}
+  .embedded body{background:var(--canvas)}
+  .embedded .wrap{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);padding:0 var(--outer) 16px}
+  .embedded .kpis,.embedded .vendor-overview{display:none}
+  .embedded .main{grid-column:1/-1}
+  .embedded #seg button{padding:5px 11px}
+  .embedded .chart-head h2{display:flex;align-items:center;white-space:nowrap;min-width:0}
+  .embedded #chartHint{font-size:11.5px}
+  .embedded #focusDays{margin-left:6px;font-size:11px}
+  .embedded #shareBar{display:flex;flex:none;height:22px;align-items:center;overflow:hidden;margin:6px 0}
+  .embedded #shareBar button{height:10px;box-shadow:inset -1px 0 var(--surface);transition:height .15s}
+  .embedded #shareBar button:first-child{border-radius:4px 0 0 4px}
+  .embedded #shareBar button:last-child{border-radius:0 4px 4px 0;box-shadow:none}
+  .embedded #shareBar button:only-child{border-radius:4px}
+  .embedded #shareBar button:hover,.embedded #shareBar button:focus-visible{height:16px}
+  .embedded .filters{margin:0;gap:12px}
+  .embedded .filters>.anchor{position:absolute}
+  .embedded .usage-bar{justify-content:flex-end;gap:8px}
+  .embedded .filter-strip{min-width:0;gap:10px}
+  .embedded .filter-strip>.anchor{order:1}
+  .embedded #selSummary{min-width:0;max-width:25vw}
+  .embedded #sourceToggle{width:30px;height:30px;justify-content:center;border-radius:8px}
+  .embedded #sourceToggle:hover,.embedded #sourceToggle[aria-expanded=true]{background:var(--surface)}
+  .embedded #sourceToggle svg{width:17px;height:17px}
+  .embedded .pop{background:var(--surface);max-height:calc(100vh - 58px);overflow:auto}
+  .embedded #filters{left:auto;right:0}
+  .embedded #chips{max-height:calc(100vh - 176px)}
+  .embedded .console{top:5px;max-height:calc(100vh - 20px)}
+  .embedded #consoleDone{background:var(--accent);color:white;font-weight:550;padding:5px 13px;border-radius:7px}
+  .embedded .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 3px #18263906}
+  .embedded .card{padding:13px 16px 10px}
+  .embedded #chartKeys{margin:6px -4px 2px}
+  .embedded .ranking-heading{margin:0}
+  .embedded .ranking-labels{padding:6px 0 4px}
+  .embedded .vhead{padding:5px 6px}
+  .embedded .vendor-track{height:4px;margin-top:5px}
+  .embedded .ranking-footnote{padding-top:6px;margin-top:5px}
+  @media(max-width:1090px){
+    .embedded .filters{gap:8px}
+    .embedded #seg button{padding:5px 8px}
+    .embedded .filter-strip{gap:6px}
+    .embedded .usage-bar{gap:4px}
+    .embedded .card{padding:11px 12px 9px}
+  }
+  @media(min-height:510px){.embedded .vhead{padding:9px 6px}}
+  @media(max-height:480px){
+    html.embedded{--gap:9px}
+    .embedded #shareBar{margin:4px 0}
+    .embedded .vhead{padding:4px 6px}
+  }
+  @media(prefers-color-scheme:dark){
+    html.embedded{color-scheme:dark;--canvas:#191c21;--surface:#242830;--ink:#f2f5fa;--body:#d8e0eb;--muted:#abb6c8;--brand:#ffa66d;--wash:#303641;--line:#383f4b;--tint:#452f25}
+    .embedded #chipFold,.embedded input[type=date],.embedded .pop,.embedded .chip,.embedded .empty{background:var(--surface);border-color:var(--line)}
+    .embedded .seg,.embedded .vendor-track,.embedded .vrows .mrow .track{background:var(--wash)}
+    .embedded .seg button,.embedded .vendor-key,.embedded .vrows .mrow .name,.embedded .vrows .mrow .num{color:var(--body)}
+    .embedded .seg button.on{color:var(--brand);background:#424a59}
+    .embedded #chipFold.active,.embedded #chipFold:hover,.embedded .vendor-key:hover,.embedded .mrow:hover .name{color:var(--brand)}
+    .embedded .chip.on{color:#ffc097;background:var(--tint);box-shadow:inset 0 0 0 1px #78482b}
+    .embedded .fam,.embedded .ranking-labels,.embedded .ranking-footnote,.embedded .vrows{border-color:var(--line)}
+    .embedded .vgroup:hover,.embedded .vgroup:not(.collapsed){background:var(--wash);border-color:var(--line)}
+    .embedded .donut-center strong,.embedded .vhead .vname,.embedded .vhead .vtot{color:var(--ink)}
+    .embedded .model-list{scrollbar-color:#525e71 transparent}
+    .embedded .model-list::-webkit-scrollbar-thumb,.embedded #chips::-webkit-scrollbar-thumb{background:#525e71}
+    .embedded input[type=date]::-webkit-calendar-picker-indicator{opacity:.9}
+  }
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<script>
+if(window.webkit?.messageHandlers?.tokenAction)document.documentElement.classList.add('native');
+if(location.hash==='#embedded')document.documentElement.classList.add('embedded');
+</script>
+<div class="wrap">
+  <header>
+    <button id="overview" class="window-minimize" title="返回概览" aria-label="返回概览"><svg viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7"/></svg>概览</button>
+    <img src="logo.png" alt="">
+    <h1>用量看板</h1>
+    <div class="filters" id="tokenFilters">
+      <div class="seg" id="seg">
+        <button data-d="1" class="embedded-only">今日</button>
+        <button data-d="7">近 7 天</button>
+        <button data-d="14" class="embedded-only">近 14 天</button>
+        <button data-d="month" class="embedded-only">本月</button>
+        <button data-d="30">近 30 天</button>
+        <button data-d="90">近 90 天</button>
+        <button data-d="0">全部</button>
+      </div>
+      <div class="dates">
+        <input type="date" id="from" aria-label="开始日期"> 至 <input type="date" id="to" aria-label="结束日期">
+      </div>
+
+    <div class="anchor">
+      <button class="gear window-minimize" id="gear" aria-controls="console" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>灵动岛</button>
+  <div class="console pop" id="console" hidden>
+    <div class="crow"><span class="grp" style="width:auto">灵动岛控制台</span><span class="tip">拖动胶囊和虚线框，或输入下方坐标。</span><button class="text-action" id="btnReset">全部恢复默认</button><button id="consoleDone" class="text-action embedded-only">完成</button></div>
+    <div class="crow"><span class="tip">在虚线框内停稳 0.3 秒，点击胶囊查看摘要。全屏或浏览器贴顶时，请按住 ⌥ Option 移入触发区，再点击胶囊。</span></div>
+    <div class="crow"><span class="grp">胶囊</span>
+      <div class="ctl">左<input type="range" id="sPillL" min="0" max="1470"><input type="number" id="iPillL"></div>
+      <div class="ctl">右<input type="range" id="sPillR" min="0" max="1470"><input type="number" id="iPillR"></div>
+      <div class="ctl">上<input type="range" id="sPillT" min="0" max="150"><input type="number" id="iPillT"></div>
+      <div class="ctl">下<input type="range" id="sPillB" min="0" max="400"><input type="number" id="iPillB"></div>
+    </div>
+    <div class="crow"><span class="grp">触发区</span>
+      <div class="ctl">左<input type="range" id="sTrigL" min="0" max="1470"><input type="number" id="iTrigL"></div>
+      <div class="ctl">右<input type="range" id="sTrigR" min="0" max="1470"><input type="number" id="iTrigR"></div>
+      <div class="ctl">上<input type="range" id="sTrigT" min="0" max="150"><input type="number" id="iTrigT"></div>
+      <div class="ctl">下<input type="range" id="sTrigB" min="0" max="400"><input type="number" id="iTrigB"></div>
+    </div>
+  </div>
+    </div>
+    </div>
+    <button id="windowMinimize" class="window-minimize" title="最小化窗口" aria-label="最小化窗口"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="windowQuit" class="window-minimize" title="退出应用" aria-label="退出应用"><svg viewBox="0 0 24 24"><path d="M12 3v9M7 5.5a8.5 8.5 0 1 0 10 0"/></svg></button>
+  </header>
+
+  <div class="usage-bar">
+    <div class="filter-strip">
+      <div class="anchor">
+        <button id="chipFold" aria-expanded="false" aria-controls="filters">
+          <svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg>
+          模型筛选<svg class="chev" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg>
+        </button>
+      <div class="pop" id="filters" hidden>
+        <div class="filter-top">
+          <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="query" type="search" aria-label="搜索厂商或型号" placeholder="搜索厂商或型号"></label>
+          <button class="text-action" id="selectAll">全选</button><button class="text-action" id="clearAll">清空</button>
+        </div>
+        <div id="chips"></div>
+        <div class="model-actions"><span id="selectionCount"></span><button class="text-action" id="onlyFound" hidden>仅看搜索结果</button><button id="filterDone" class="btn">完成</button></div>
+      </div>
+    </div>
+
+      <button id="selSummary" title="查看已选型号"></button>
+      <button class="text-action" id="resetFilters" hidden>恢复全部</button>
+    </div>
+    <div class="usage-status">
+      <div class="anchor">
+        <button class="status" id="sourceToggle" aria-label="查看数据来源和更新时间" aria-expanded="false" aria-controls="sources" title="查看数据来源和更新时间"><span id="usageFreshness" role="status"></span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button>
+        <div class="pop" id="sources" hidden></div>
+      </div>
+      <button class="usage-action" id="usageRefresh"><svg viewBox="0 0 24 24"><path d="M20 10a8.3 8.3 0 1 0-1.9 7.5M20 4v6h-6"/></svg>刷新用量</button>
+    </div>
+  </div>
+<div class="kpis" id="kpis"></div>
+<main class="main">
+  <section class="card">
+    <div class="chart-head"><h2><span id="chartTitle">每日用量</span><small id="chartHint">点击厂商筛选，悬停查看明细</small><button id="focusDays" class="text-action" hidden></button></h2>
+      <div class="seg" id="grain" aria-label="汇总周期">
+        <button data-grain="day" class="on">按日</button><button data-grain="week">按周</button><button data-grain="month">按月</button>
+      </div>
+    </div>
+    <div id="chartKeys" aria-label="按厂商快速筛选"></div>
+    <div class="chart-area">
+      <div id="dailyChart" class="chart" role="img" aria-label="按厂商堆叠的用量趋势"></div>
+      <div id="noData" class="empty" hidden>当前筛选范围内没有用量<button class="text-action" id="resetAll">重置筛选</button></div>
+    </div>
+  </section>
+    <div class="card ranking-card" aria-label="模型用量分布与排行">
+      <div class="ranking-heading"><h2>模型排行</h2><span class="ranking-scope" id="rankingScope">筛选范围内</span></div>
+      <div id="shareBar" class="embedded-only" role="group" aria-label="厂商用量占比，点击单独查看"></div>
+      <div class="vendor-overview">
+        <div class="vendor-donut"><div id="vendorChart" role="img" aria-label="厂商用量占比"></div><div class="donut-center"><strong id="rankingTotal">0</strong><span>所选用量</span></div></div>
+        <div class="vendor-legend" id="vendorLegend" aria-label="厂商占比与展开入口"></div>
+      </div>
+      <div class="ranking-labels"><span>厂商 / 型号</span><span>用量 · 占比</span></div>
+      <div class="model-list" id="modelList"></div>
+      <div class="ranking-footnote"><span>点击厂商展开型号</span><span>K 千 · M 百万 · B 十亿</span></div>
+    </div>
+</main>
+</div>
+<script>
+const D = window.TOKEN_DATA || {daily:[],modelTotals:[]};
+const fmt = n => n>=1e9 ? (n/1e9).toFixed(2)+'B' : n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? (n/1e3).toFixed(1)+'K' : String(n);
+const fmtFull = n => n.toLocaleString('en-US');
+const pct = (n,total) => !total?'0%':n/total<.001&&n>0?'<0.1%':(n/total*100).toFixed(1)+'%';
+const ALL_MODELS = [];
+const FAM_ORDER = ['GPT','DeepSeek','Kimi','Gemini','Claude','Qwen','GLM','MiniMax','Doubao','其他'];
+const FAM_BASE = {GPT:'#799f80',DeepSeek:'#708ac4',Kimi:'#e37e38',Gemini:'#398cd8',Claude:'#5b8db8',
+  Qwen:'#b0915f',GLM:'#9576b1',MiniMax:'#ca7d8b',Doubao:'#bc846a','其他':'#9a9080'};
+function lineColor(f,index){
+  const n=parseInt(FAM_BASE[f].slice(1),16),amount=Math.min(.59,index*.16);
+  const mix=c=>Math.round(c+(255-c)*amount);
+  return `rgb(${mix(n>>16)},${mix((n>>8)&255)},${mix(n&255)})`;
+}
+// Offline snapshots produced before modelAliases was introduced. Only attested
+// Antigravity IDs qualify. A fresh alias map (even an empty one) takes priority.
+const legacyAliases = {
+  model_placeholder_m427:'Gemini 4 Carbon (High)',
+  model_placeholder_m525:'Gemini 4 Hydrogen (High)',
+  model_placeholder_m530:'Gemini 4 Hydrogen (High)',
+  model_placeholder_m532:'Gemini 4 Neon (High)',
+  model_placeholder_m535:'Gemini 4 Neon (XHigh)'
+};
+function canonicalModel(m){
+  const key=String(m).trim().toLowerCase().replace(/^(?:\[[^\]]+\]\s*)+/, '').split('/').pop()
+    .replace(/^(?:openai|anthropic|moonshot|google|antigravity|vertexai|google_genai):/,'');
+  const aliases=D.metadata?.modelAliases??legacyAliases;
+  return Object.hasOwn(aliases,key)?aliases[key]:key;
+}
+function familyOf(m){
+  const s=canonicalModel(m).toLowerCase();
+  if(/^minimax/.test(s)) return 'MiniMax';
+  if(/^(?:gpt(?:-|\d)|o[134](?:-|$)|chatgpt)/.test(s)) return 'GPT';
+  if(/^(?:claude-|sonnet-|opus-|haiku-)/.test(s)) return 'Claude';
+  if(/^(?:kimi|k\d(?:[.-]|$))/.test(s)) return 'Kimi';
+  if(/^glm/.test(s)) return 'GLM';
+  if(/^qwen/.test(s)) return 'Qwen';
+  if(/^gemini/.test(s)) return 'Gemini';
+  if(/^deepseek/.test(s)) return 'DeepSeek';
+  if(/^doubao/.test(s)) return 'Doubao';
+  return '其他';
+}
+function lineKey(m){
+  const s=canonicalModel(m), f=familyOf(m);
+  if(f==='GPT') return s.replace(/^gpt-?/,'GPT ').replace(/^chatgpt-?/,'ChatGPT ')
+    .replace(/-(sol|terra|luna|astra|mini|nano|pro|codex|turbo|preview|latest)/g,' $1')
+    .replace(/\b(sol|terra|luna|astra)\b/g,v=>v[0].toUpperCase()+v.slice(1));
+  if(f==='Claude'){
+    const body=s.replace(/^claude-/,''), match=body.match(/^(sonnet|opus|haiku)-(\d+)(?:[-.](\d{1,2})(?=-|$))?(.*)$/);
+    if(match) return match[1][0].toUpperCase()+match[1].slice(1)+' '+match[2]+(match[3]?'.'+match[3]:'')+match[4];
+    return 'Claude '+body;
+  }
+  if(f==='Kimi'){
+    if(s==='kimi-for-coding') return 'Kimi for Coding';
+    return s.replace(/^kimi-?/,'').replace(/^k/,'K') || 'Kimi';
+  }
+  if(f==='GLM') return s.replace(/^glm-?/,'GLM ');
+  if(f==='Qwen') return s.replace(/^qwen-?/,'Qwen ');
+  if(f==='Gemini'){
+    if(s.startsWith('Gemini ')) return s;
+    return s.replace(/^gemini[-_ ]?/,'Gemini ').replace(/[-_]/g,' ')
+      .replace(/\b(pro|flash|lite|preview|neon|hydrogen|carbon|high|low|ultra)\b/g,v=>v[0].toUpperCase()+v.slice(1))
+      .replace(/\bxhigh\b/g,'XHigh').trim();
+  }
+  if(f==='MiniMax') return s.replace(/^minimax-?/,'MiniMax ').replace(/ m(?=\d)/,' M').trim();
+  if(f==='DeepSeek') return s.replace(/^deepseek-?/,'DeepSeek ');
+  if(f==='Doubao') return s.replace(/^doubao-?/,'Doubao ');
+  return s;
+}
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LINE_META=Object.create(null), LINE_ORDER=[], modelToId=Object.create(null);
+function indexModels(){
+  ALL_MODELS.splice(0,ALL_MODELS.length,...new Set([...D.modelTotals.map(m=>m.model),...D.daily.flatMap(d=>Object.keys(d.models))]));
+  for(const obj of [LINE_META,modelToId]) for(const key of Object.keys(obj)) delete obj[key];
+  LINE_ORDER.length=0;
+  for(const m of ALL_MODELS){
+    const fam=familyOf(m),line=lineKey(m),id=fam+'|'+line;
+    modelToId[m]=id;
+    if(!LINE_META[id]){ LINE_META[id]={fam,line,members:[]}; LINE_ORDER.push(id); }
+    LINE_META[id].members.push(m);
+  }
+}
+indexModels();
+const allDates = D.daily.map(d=>d.date);
+const el=id=>document.getElementById(id);
+const sendAction=action=>window.webkit?.messageHandlers?.tokenAction?.postMessage(action);
+const fromEl=el('from'),toEl=el('to');
+const embedded=window.location?.hash==='#embedded';
+const defaultRange=embedded?7:90;
+const periodStorage='embeddedUsageRange.v2';
+function readPeriod(){
+  if(embedded)try{
+    const saved=JSON.parse(localStorage.getItem(periodStorage));
+    if([1,7,14,30,90,0,'month'].includes(saved?.range))return {range:saved.range};
+    const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d));
+    if(saved?.range===null&&valid(saved.from)&&valid(saved.to)&&saved.from<=saved.to)
+      return {range:null,from:saved.from,to:saved.to};
+  }catch{}
+  return {range:defaultRange};
+}
+function savePeriod(){
+  if(!embedded)return;
+  const {range,from,to}=state;
+  try{localStorage.setItem(periodStorage,JSON.stringify({range,from,to}));}catch{}
+}
+const state={lines:new Set(LINE_ORDER),from:'',to:'',...readPeriod(),grain:'day',solo:null};
+const periodFor=b=>b.dataset.d==='month'?'month':Number(b.dataset.d);
+function rangeLabel(range){
+  if(range===null)return '所选区间';
+  if(range===0)return '全部';
+  if(range===1)return '今日';
+  if(range==='month')return '本月';
+  return '近 '+range+' 天';
+}
+function shanghaiToday(){
+  const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const fields=Object.fromEntries(parts.map(({type,value})=>[type,value]));
+  return [fields.year,fields.month,fields.day].join('-');
+}
+// The collector emits Shanghai calendar dates. Shift the labels in UTC so
+// the Mac's application timezone and DST never change the day or its week.
+const dayMs=86400000;
+function dayShift(date,amount){return new Date(Date.parse(date)+amount*dayMs).toISOString().slice(0,10);}
+function updatePeriod(){
+  if(state.range===1||state.range==='month'){
+    state.to=shanghaiToday();
+    state.from=state.range===1?state.to:state.to.slice(0,8)+'01';
+  }else if(state.range!==null){
+    state.to=allDates.at(-1)||(embedded&&state.range?shanghaiToday():'');
+    state.from=state.range&&state.to?dayShift(state.to,1-state.range):allDates[0]||'';
+  }
+  fromEl.value=state.from;toEl.value=state.to;
+  document.querySelectorAll('#seg button').forEach(b=>{
+    const on=periodFor(b)===state.range;
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
+  });
+}
+function choosePeriod(n){state.range=n;updatePeriod();savePeriod();render();}
+function changeDate(start){
+  state.range=null;
+  state.from=fromEl.value||allDates[0]||'';
+  state.to=toEl.value||allDates.at(-1)||'';
+  if(state.from>state.to){if(start)state.to=state.from;else state.from=state.to;}
+  choosePeriod(null);
+}
+fromEl.onchange=()=>changeDate(true);toEl.onchange=()=>changeDate(false);
+document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>choosePeriod(periodFor(b)));
+document.querySelectorAll('#grain button').forEach(b=>b.onclick=()=>{
+  state.grain=b.dataset.grain;
+  document.querySelectorAll('#grain button').forEach(x=>{
+    x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b);
+  });
+  render();
+});
+const byFamily=f=>LINE_ORDER.filter(id=>LINE_META[id].fam===f);
+const dot=f=>`<i class="key-dot" style="--tone:${FAM_BASE[f]}"></i>`;
+function showModels(ids,solo=null){
+  state.lines=new Set(ids);state.solo=solo;el('modelList').scrollTop=0;
+  render();
+}
+function isolateFamily(f){
+  if(state.solo===f)showModels(LINE_ORDER);
+  else {expanded.add(f);showModels(byFamily(f),f);}
+}
+el('selectAll').onclick=el('resetFilters').onclick=()=>showModels(LINE_ORDER);
+el('clearAll').onclick=()=>showModels([]);
+el('resetAll').onclick=()=>{state.range=defaultRange;updatePeriod();savePeriod();showModels(LINE_ORDER);};
+function renderChips(){
+  const query=el('query').value.trim().toLowerCase();
+  const matching=LINE_ORDER.filter(id=>[id,...LINE_META[id].members].some(v=>v.toLowerCase().includes(query)));
+  const selected=state.lines.size,all=selected===LINE_ORDER.length;
+  el('selectionCount').textContent=`已选 ${selected} / ${LINE_ORDER.length} 个型号`;
+  el('selSummary').textContent=all?`已选全部 ${selected} 个型号`:state.solo|| (selected===1?LINE_META[[...state.lines][0]].line:`已选 ${selected} / ${LINE_ORDER.length} 个型号`);
+  el('selSummary').hidden=embedded&&all;
+  el('chipFold').classList.toggle('active',!all);
+  el('resetFilters').hidden=all;
+  el('onlyFound').hidden=!query||!matching.length;
+  el('onlyFound').onclick=()=>{showModels(matching);closePopups();};
+  el('chips').innerHTML=FAM_ORDER.map(f=>{
+    const ids=matching.filter(id=>LINE_META[id].fam===f);
+    if(!ids.length)return '';
+    const list=ids.map(id=>{
+      const on=state.lines.has(id);
+      return `<button class="chip${on?' on':''}" aria-pressed="${on}" data-id="${esc(id)}" title="${esc(LINE_META[id].members.join('、'))}">${esc(LINE_META[id].line)}</button>`;
+    }).join('');
+    return `<div class="fam"><div class="fam-group"><button class="fam-name" data-f="${f}" title="整组选中或取消">${dot(f)}${f}</button><button class="only" data-f="${f}" aria-label="只看${f}">只看该组</button></div><div class="fam-models">${list}</div></div>`;
+  }).join('')||'<div class="ranking-empty">没有匹配的型号</div>';
+  document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.id;
+    if(state.lines.has(id))state.lines.delete(id);else state.lines.add(id);
+    showModels(state.lines);
+  });
+  document.querySelectorAll('.fam-name').forEach(b=>b.onclick=()=>{
+    const ids=byFamily(b.dataset.f),remove=ids.every(id=>state.lines.has(id));
+    ids.forEach(id=>remove?state.lines.delete(id):state.lines.add(id));
+    showModels(state.lines);
+  });
+  document.querySelectorAll('.only').forEach(b=>b.onclick=()=>{showModels(byFamily(b.dataset.f),b.dataset.f);closePopups();});
+}
+el('query').oninput=renderChips;
+const chartEl=el('dailyChart'),chart=echarts.init(chartEl);
+if(embedded){
+  el('kpis').remove?.();
+  document.querySelector('.vendor-overview')?.remove?.();
+}
+const vendorChart=embedded?null:echarts.init(el('vendorChart'));
+const plots=vendorChart?[chart,vendorChart]:[chart];
+let trendSize='';
+function chartSize(){return chartEl.clientWidth+'x'+chartEl.clientHeight;}
+function layout(){
+  // A hidden WKWebView can defer its next animation frame until it is brought forward.
+  // Commit each surface at the final grid size before the first frame is presented.
+  for(const plot of plots)plot.resize();
+  // Re-evaluate label density when a window crosses a size threshold.
+  if(summary&&trendSize!==chartSize())renderTrend(summary);
+  for(const plot of plots)plot.getZr?.().flush();
+}
+window.addEventListener('resize',layout);
+if(window.ResizeObserver){
+  const observer=new ResizeObserver(layout);
+  observer.observe(chartEl);if(vendorChart)observer.observe(el('vendorChart'));
+}
+// Body-mounted tooltips escape card clipping; coordinates stay inside the window.
+function usageTooltipOptions(host){
+  return {renderMode:'html',appendToBody:true,confine:false,className:'usage-chart-tooltip',
+    position:(point,params,dom,rect,size)=>{
+      const bounds=host.getBoundingClientRect(),[width,height]=size.contentSize,pad=8,gap=12;
+      const x=bounds.left+point[0],y=bounds.top+point[1];
+      // Keep the model list visible. Anchor to the hovered column so the
+      // popup stays still while moving across that column's hit area.
+      if(host===chartEl&&bounds.width>=width){
+        const center=Array.isArray(params)?chart.convertToPixel?.({xAxisIndex:0},params[0]?.dataIndex):null;
+        const at=Number.isFinite(center)?center:point[0];
+        const side=at>bounds.width/2?at-width-26:at+26;
+        const left=Math.min(bounds.width-width,Math.max(0,side));
+        const top=Math.max(0,Math.min(point[1]-height/2,bounds.height-height));
+        return [left,Math.max(pad,Math.min(bounds.top+top,window.innerHeight-height-pad))-bounds.top];
+      }
+      let left=x+gap,top=y+gap;
+      if(left+width>window.innerWidth-pad)left=x-width-gap;
+      if(top+height>window.innerHeight-pad)top=y-height-gap;
+      return [Math.max(pad,Math.min(left,window.innerWidth-width-pad))-bounds.left,
+        Math.max(pad,Math.min(top,window.innerHeight-height-pad))-bounds.top];
+    }};
+}
+// Use a single daily series for all views. Include zero days inside the selected
+// calendar interval so average, peak and weekly buckets use the same denominator.
+// Comparison requires a record for every day in the preceding window.
+// Missing records and a measured zero must remain distinct.
+function previousTotal(daily,span){
+  if(!span||span>daily.size)return null;
+  let total=0;
+  for(let i=1;i<=span;i++){
+    const row=daily.get(dayShift(state.from,-i));
+    if(!row)return null;
+    for(const [model,n] of Object.entries(row.models))if(state.lines.has(modelToId[model]))total+=n;
+  }
+  return total;
+}
+function summarize(){
+  const active=LINE_ORDER.filter(id=>state.lines.has(id)),perLine=Object.fromEntries(active.map(id=>[id,0]));
+  const days=[],available={},daily=new Map(D.daily.map(row=>[row.date,row]));
+  const first=Date.parse(state.from),last=Date.parse(state.to);
+  const span=Math.max(0,(last-first)/dayMs+1)||0;
+  let total=0,peak=null,used=0;
+  // Inputs can temporarily contain a year far outside the dataset during editing.
+  const gapLimit=3660;
+  const dates=span<=gapLimit?Array.from({length:span},(_,i)=>dayShift(state.from,i)):allDates.filter(d=>d>=state.from&&d<=state.to);
+  for(const date of dates){
+    const row=daily.get(date),day={date,tokens:0,lines:{}};
+    if(row)for(const [model,n] of Object.entries(row.models)){
+      const id=modelToId[model],fam=LINE_META[id].fam;
+      available[fam]=(available[fam]||0)+n;
+      if(!state.lines.has(id)||!n)continue;
+      day.lines[id]=(day.lines[id]||0)+n;
+      day.tokens+=n;perLine[id]+=n;
+    }
+    if(day.tokens){
+      used++;
+      if(!peak||peak.tokens<day.tokens)peak=day;
+    }
+    total+=day.tokens;days.push(day);
+  }
+  const ranked=active.filter(id=>perLine[id]>0).sort((a,b)=>perLine[b]-perLine[a]);
+  const groups=FAM_ORDER.map(f=>{
+    const ids=ranked.filter(id=>LINE_META[id].fam===f);
+    return {f,ids,total:ids.reduce((sum,id)=>sum+perLine[id],0)};
+  }).filter(g=>g.total).sort((a,b)=>b.total-a.total);
+  const previous=embedded?previousTotal(daily,span):null;
+  return {days,span,used,total,peak,previous,available,perLine,ranked,groups};
+}
+function sparkline(seq,i,color,title){
+  if(embedded||seq.length<2||!seq.some(n=>n))return '';
+  const max=Math.max(...seq),step=Math.ceil(seq.length/46),points=[];
+  for(let j=0;j<seq.length;j+=step){
+    const value=i===2?Math.max(...seq.slice(j,j+step)):seq[Math.min(j+step-1,seq.length-1)];
+    points.push([j,+(31-27*value/max).toFixed(2)]);
+  }
+  const path=points.map(([j,y])=>[(j*98/points.at(-1)[0]+1).toFixed(2),y].join(',')).join(' L');
+  return `<svg class="spark" aria-hidden="true" viewBox="0 0 100 36" preserveAspectRatio="none" style="color:${color}">
+    <title>${title}</title><defs><linearGradient id="fade${i}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="${color}" stop-opacity=".19"/><stop offset="1" stop-color="${color}" stop-opacity=".01"/></linearGradient></defs>
+    <path d="M${path} L99 36 L1 36Z" stroke="none" fill="url(#fade${i})"/><path d="M${path}" stroke-width="1.8"/></svg>`;
+}
+function renderKpis({days,span,used,total,peak}){
+  let sum=0;
+  const cumulative=days.map(d=>sum+=d.tokens),avg=span?Math.round(total/span):0;
+  const cards=[
+    ['范围内总量',fmt(total),fmtFull(total)+' tokens','#de6b29',cumulative,'累计用量'],
+    ['日均用量',fmt(avg),`${span} 个自然日 · 活跃 ${used} 天`,'#799f80',cumulative.map((n,i)=>n/(i+1)),'截至每日的平均用量'],
+    ['单日峰值',peak?fmt(peak.tokens):'—',peak?peak.date.replace(/-/g,'/'):'暂无使用记录','#708ac4',days.map(d=>d.tokens),'每日用量']
+  ];
+  el('kpis').innerHTML=cards.map(([label,value,hint,color,seq,tip],i)=>
+    `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="hint" title="${hint}">${hint}</div>${sparkline(seq,i,color,tip)}</div>`).join('');
+}
+function bucketsFor(days){
+  if(state.grain==='day')return days;
+  const bins=new Map();
+  for(const d of days){
+    const key=state.grain==='month'?d.date.slice(0,7):dayShift(d.date,-((new Date(d.date).getUTCDay()+6)%7));
+    if(!bins.has(key))bins.set(key,{date:d.date,lines:{},tokens:0});
+    const bin=bins.get(key);bin.end=d.date;bin.tokens+=d.tokens;
+    for(const [id,n] of Object.entries(d.lines))bin.lines[id]=(bin.lines[id]||0)+n;
+  }
+  return [...bins.values()];
+}
+function detailTip(bin){
+  if(!bin)return '';
+  const sorted=Object.entries(bin.lines).sort((a,b)=>b[1]-a[1]);
+  const label=bin.end&&bin.end!==bin.date?bin.date+' – '+bin.end:bin.date;
+  const limit=Math.max(4,Math.floor((Math.min(window.innerHeight-28,chartEl.clientHeight||window.innerHeight)-78)/22));
+  const rows=sorted.slice(0,limit).map(([id,n])=>{
+    const {line,fam}=LINE_META[id];
+    return `<div class="chart-tip-line"><span>${dot(fam)}${esc(line)}</span><b>${fmt(n)}</b></div>`;
+  });
+  if(sorted.length>limit)rows.push(`<div class="chart-tip-line">其余 ${sorted.length-limit} 个型号<b>${fmt(sorted.slice(limit).reduce((s,p)=>s+p[1],0))}</b></div>`);
+  return `<div class="chart-tip-head">${label}<b>${fmtFull(bin.tokens)} tokens</b></div>${rows.join('')||'当日无用量'}`;
+}
+const darkMode=embedded&&window.matchMedia?.('(prefers-color-scheme: dark)');
+function chartTheme(){
+  const dark=darkMode?.matches,card=dark?'#242830':'#fff',grid=dark?'#383f4b':'#e4eaf2';
+  return {card,grid,label:dark?'#abb6c8':'#6a7c95',axis:dark?'#4d5968':'#d5dfeb',
+    tooltip:{backgroundColor:card,borderColor:grid,textStyle:{color:dark?'#f2f5fa':'#303b4d',fontSize:12},
+      extraCssText:'border-radius:10px;box-shadow:0 5px 22px #15264216;',transitionDuration:0}};
+}
+// Use one rounded silhouette per column. Paired stops keep boundaries at the
+// exact token ratios, even when the last model accounts for less than one pixel.
+function columnFill(bin,groups){
+  const stops=[];
+  let sum=0;
+  function segment(value,color){
+    if(!value)return;
+    stops.push({offset:sum/bin.tokens,color});
+    sum+=value;
+    stops.push({offset:sum/bin.tokens,color});
+  }
+  for(const {f,ids} of groups){
+    if(groups.length===1){
+      ids.forEach((id,i)=>segment(bin.lines[id]||0,lineColor(f,i)));
+    }else{
+      segment(ids.reduce((n,id)=>n+(bin.lines[id]||0),0),FAM_BASE[f]);
+    }
+  }
+  return {type:'linear',x:0,y:1,x2:0,y2:0,colorStops:stops};
+}
+const axisNumber=n=>fmt(n).replace(/\.0+([KMB])$/,'$1');
+function columnLayout(count){
+  const slot=((chartEl.clientWidth||640)-58)/Math.max(count,1);
+  return {totals:count>1&&count<=12&&slot>=56,
+    weekdays:state.grain==='day'&&count<=8&&slot>=53&&(chartEl.clientHeight||330)>255,
+    maxLabels:Math.max(3,Math.floor(((chartEl.clientWidth||640)-55)/(state.grain==='day'?42:61))),
+    width:count<=8?'36%':count<=15?'49%':count<=60?'63%':'76%',
+    radius:count<=8?6:count<=15?4:count<=35?3:count<=65?2:0};
+}
+function drawColumns(bins,groups,theme,style,showTotals){
+  const daily=state.grain==='day',today=shanghaiToday(),dark=darkMode?.matches;
+  const ink=dark?'#e1e8f1':'#35475d',accent=dark?'#ffad75':'#b44e15';
+  const peak=Math.max(0,...bins.map(bin=>bin.tokens));
+  const labels=bins.map(d=>state.grain==='month'?d.date.slice(0,7):d.date.slice(5));
+  function dateText(label,i){
+    if(!daily)return label;
+    const date=bins[i].date;
+    if(!style.weekdays)return label.replace('-','/');
+    const weekday=date===today?'今天':'周'+'日一二三四五六'[new Date(date).getUTCDay()];
+    const tag=date===today?'today':'day';
+    return '{'+tag+'|'+weekday+'}\n{date|'+label.replace('-','/')+'}';
+  }
+  const columns=bins.map(bin=>{
+    if(!bin.tokens)return 0;
+    const high=bin.tokens===peak;
+    return {value:bin.tokens,
+      itemStyle:{color:columnFill(bin,groups),borderRadius:[style.radius,style.radius,0,0]},
+      label:{show:showTotals,formatter:fmt(bin.tokens),position:'top',distance:8,
+        fontSize:11.5,fontWeight:high?650:500,color:high?ink:theme.label,backgroundColor:theme.card,padding:[1,4]}};
+  });
+  chart.setOption({
+    animation:false,tooltip:{...usageTooltipOptions(chartEl),...theme.tooltip,trigger:'axis',
+      axisPointer:{type:'line',lineStyle:{color:theme.axis,type:'dashed',width:1},z:0},
+      formatter:params=>detailTip(bins[params[0]?.dataIndex])},
+    grid:{left:4,right:9,top:showTotals?26:14,bottom:5,containLabel:true},
+    xAxis:{type:'category',data:labels,
+      axisLine:{lineStyle:{color:theme.axis}},axisTick:{show:false},
+      axisLabel:{color:theme.label,fontSize:11,margin:10,hideOverlap:true,showMaxLabel:true,
+        formatter:dateText,rich:{day:{color:ink,fontSize:11.5,lineHeight:18},
+          today:{color:accent,fontSize:11.5,fontWeight:600,lineHeight:18},date:{color:theme.label,fontSize:10.5,lineHeight:16}},
+        interval:i=>i===bins.length-1||i%Math.ceil(bins.length/style.maxLabels)===0&&bins.length-i>1}},
+    yAxis:{type:'value',splitNumber:4,minInterval:1,splitLine:{lineStyle:{color:theme.grid,type:[3,4]}},
+      axisLabel:{color:theme.label,fontSize:10.5,margin:10,formatter:axisNumber}},
+    series:[{type:'bar',name:'用量',barWidth:style.width,barMaxWidth:32,emphasis:{disabled:true},
+      data:columns}]
+  },{notMerge:true});
+}
+function renderTrend({days,groups,available,total,used,peak}){
+  const bins=bucketsFor(days),theme=chartTheme();
+  el('chartTitle').textContent={day:'每日用量',week:'每周用量',month:'每月用量'}[state.grain];
+  const activeDays=days.filter(d=>d.tokens);
+  const first=activeDays[0]?.date,last=activeDays.at(-1)?.date;
+  const zoom=first&&state.grain==='day'&&(Date.parse(last)-Date.parse(first))/dayMs+1<days.length/2;
+  el('focusDays').hidden=!zoom;
+  const style=columnLayout(bins.length);
+  const showTotals=style.totals&&bins.filter(bin=>bin.tokens).length>1;
+  const showPeak=embedded&&state.grain==='day'&&used>1&&!showTotals;
+  el('chartHint').hidden=embedded?!showPeak:!!zoom;
+  if(embedded)el('chartHint').textContent=showPeak?'峰值 '+peak.date.slice(5).replace('-','/')+' · '+fmt(peak.tokens):'';
+  if(zoom){
+    el('focusDays').textContent=embedded?'聚焦活跃时段':'查看有用量的时段 '+first.slice(5)+(first===last?'':' 至 '+last.slice(5));
+    el('focusDays').onclick=()=>{state.from=first;state.to=last;choosePeriod(null);};
+  }
+  const families=Object.keys(available).filter(f=>available[f]>0).sort((a,b)=>available[b]-available[a]);
+  el('chartKeys').innerHTML=families.map(f=>{
+    const on=state.solo===f;
+    return `<button class="pill${on?' active':''}" data-f="${f}" aria-pressed="${on}" style="opacity:${byFamily(f).some(id=>state.lines.has(id))?1:.52}" title="${on?'恢复全部模型':'只看 '+f}">${dot(f)}${f}</button>`;
+  }).join('');
+  document.querySelectorAll('#chartKeys .pill').forEach(b=>b.onclick=()=>isolateFamily(b.dataset.f));
+  el('noData').hidden=!!total;
+  trendSize=chartSize();
+  drawColumns(bins,groups,theme,style,showTotals);
+}
+// Default to a compact list, with the last expanded families kept between visits.
+function expandedGroups(){
+  try{return new Set(JSON.parse(localStorage.getItem('expandedFamilies')||'[]'));}catch{return new Set();}
+}
+const expanded=expandedGroups();
+let summary=null;
+function toggleVend(f){
+  expanded.has(f)?expanded.delete(f):expanded.add(f);
+  try{localStorage.setItem('expandedFamilies',JSON.stringify([...expanded]));}catch{}
+  renderRanking(summary);
+  if(expanded.has(f)){
+    const list=el('modelList'),group=list.querySelector(`.vgroup[data-f="${f}"]`);
+    if(!group)return;
+    const card=list.getBoundingClientRect(),box=group.getBoundingClientRect();
+    if(box.bottom>card.bottom||box.top<card.top)list.scrollTop+=box.top-card.top;
+  }
+}
+vendorChart?.on?.('click',p=>{if(FAM_ORDER.includes(p.data?.f))toggleVend(p.data.f);});
+function renderDonut({perLine,groups,ranked,total}){
+  const theme=chartTheme();
+  el('rankingTotal').textContent=fmt(total);
+  const solo=groups.length===1&&ranked.length>1;
+  const slices=solo?ranked.map((id,i)=>({name:LINE_META[id].line,f:groups[0].f,value:perLine[id],itemStyle:{color:lineColor(groups[0].f,i)}}))
+    :groups.map(g=>({name:g.f,f:g.f,value:g.total,itemStyle:{color:FAM_BASE[g.f]}}));
+  vendorChart.setOption({animation:false,
+    tooltip:{...usageTooltipOptions(el('vendorChart')),...theme.tooltip,trigger:'item',
+      formatter:p=>`${esc(p.name)} · ${fmt(p.value)} · ${esc(pct(p.value,total))}`},
+    series:[{type:'pie',radius:['65%','88%'],center:['50%','50%'],startAngle:90,
+      itemStyle:{borderRadius:4,borderColor:theme.card,borderWidth:2},label:{show:false},labelLine:{show:false},
+      emphasis:{scaleSize:2},showEmptyCircle:true,emptyCircleStyle:{color:theme.grid},
+      data:slices}]
+  },{notMerge:true});
+
+  const legend=el('vendorLegend');
+  el('vendorChart').setAttribute?.('aria-label',solo?'型号用量占比':'厂商用量占比');
+  const entries=solo&&slices.length>5?[...slices.slice(0,4),{name:'其余 '+(slices.length-4)+' 个型号',f:groups[0].f,value:slices.slice(4).reduce((s,m)=>s+m.value,0),itemStyle:{color:lineColor(groups[0].f,4)}}]:slices;
+  legend.classList.toggle('wide',entries.length>6);
+  legend.style.setProperty?.('--rows',Math.ceil(entries.length/2));
+  legend.innerHTML=entries.map(({f,name,value:n,itemStyle})=>`<button class="vendor-key" data-f="${f}" aria-expanded="${expanded.has(f)}" title="${expanded.has(f)?'收起':'展开'}${f}型号"><i class="key-dot" style="--tone:${itemStyle.color}"></i><span class="key-name" title="${esc(name)}">${esc(name)}</span><span class="key-share">${esc(pct(n,total))}</span></button>`).join('');
+}
+function renderShareBar(groups,total){
+  const bar=el('shareBar'),scope=el('rankingScope'),label=scope.textContent;
+  bar.hidden=!groups.length;
+  bar.innerHTML=groups.map(({f,total:n})=>{
+    const text=f+' · '+fmt(n)+' · '+pct(n,total);
+    const action=state.solo===f?'恢复全部型号':'只看 '+f;
+    return `<button data-f="${f}" data-label="${esc(text)}" aria-label="${esc(text)}，${action}" aria-pressed="${state.solo===f}" title="${action}" style="width:${n/total*100}%;background:${FAM_BASE[f]}"></button>`;
+  }).join('');
+  document.querySelectorAll('#shareBar button').forEach(b=>{
+    b.onmouseenter=b.onfocus=()=>{scope.textContent=b.dataset.label;};
+    b.onmouseleave=b.onblur=()=>{scope.textContent=label;};
+    b.onclick=()=>isolateFamily(b.dataset.f);
+  });
+}
+function renderRanking(data){
+  const {perLine,groups,ranked,total}=data;
+  el('rankingScope').textContent=groups.length?`${groups.length} 个厂商 · ${ranked.length} 个型号`:'暂无用量';
+  if(embedded)renderShareBar(groups,total);
+  else renderDonut(data);
+  const chev='<svg class="vchev" viewBox="0 0 14 14"><path d="m3 5 4 4 4-4"/></svg>';
+  el('modelList').innerHTML=groups.map((g,index)=>{
+    const {f}=g,open=expanded.has(f);
+    const rows=g.ids.map((id,i)=>`<button class="mrow" data-id="${esc(id)}" title="只看 ${esc(LINE_META[id].line)} · ${fmtFull(perLine[id])} tokens">
+      <span class="mmeta"><span class="name">${esc(LINE_META[id].line)}</span><span class="num">${fmt(perLine[id])}</span></span>
+      <span class="track"><span class="fill" style="width:${perLine[id]/perLine[g.ids[0]]*100}%;background:${lineColor(f,i)}"></span></span></button>`).join('');
+    return `<div class="vgroup${open?'':' collapsed'}" data-f="${f}" style="--tone:${FAM_BASE[f]}">
+      <button class="vhead" data-f="${f}" aria-expanded="${open}" title="${open?'收起':'展开'}${f}型号 · ${fmtFull(g.total)} tokens">
+        <span class="vtop"><span class="vindex">${String(index+1).padStart(2,'0')}</span><span class="vdot" style="background:${FAM_BASE[f]}"></span>
+          <span class="vname">${f}</span>${chev}<span class="vstats"><span class="vtot">${fmt(g.total)}</span><span class="vpct">${esc(pct(g.total,total))}</span></span></span>
+        <span class="vendor-track"><span class="vendor-fill" style="width:${g.total/(embedded?total:groups[0].total)*100}%"></span></span>
+      </button><div class="vrows">${rows}</div></div>`;
+  }).join('')||'<div class="ranking-empty">当前筛选范围内没有用量</div>';
+  document.querySelectorAll('#modelList .vhead,#vendorLegend .vendor-key').forEach(b=>b.onclick=()=>toggleVend(b.dataset.f));
+  document.querySelectorAll('#modelList .mrow').forEach(b=>b.onclick=()=>showModels([b.dataset.id]));
+}
+function selectionSummary(){
+  const {total,span,used,previous}=summary;
+  const {range,from,to}=state;
+  return {rangeLabel:rangeLabel(range),total,span,used,previous,from,to};
+}
+function render(){
+  summary=summarize();
+  if(embedded)sendAction('summary:'+JSON.stringify(selectionSummary()));
+  else renderKpis(summary);
+  renderChips();renderTrend(summary);renderRanking(summary);
+  layout();
+}
+function renderUsageFreshness(status={}){
+  const at=new Date(D.metadata?.refreshedAt||''),valid=Number.isFinite(at.getTime());
+  const label=valid?at.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'时间未知';
+  const stale=!valid||Date.now()-at.getTime()>20*60*1000;
+  const sources=D.metadata?.sources||[],harness=sources.find(s=>s.id==='deepseek-harness-local');
+  const busy=status.state==='refreshing',failed=status.state==='failed';
+  el('usageFreshness').textContent=busy?'正在更新用量…':failed?'更新失败，已保留上次数据':stale?`上次更新 ${label}`:`更新于 ${label} · 每 5 分钟自动更新`;
+  el('usageRefresh').disabled=busy;
+  el('sourceToggle').classList.toggle('warn',!busy&&(stale||failed));
+  el('sourceToggle').classList.toggle('busy',busy);
+  const gemini=byFamily('Gemini'),geminiTokens=D.modelTotals.filter(m=>gemini.includes(modelToId[m.model])).reduce((s,m)=>s+m.tokens,0);
+  el('sources').innerHTML=`<div class="pop-title"><b>本机数据来源</b><small>每 5 分钟自动更新</small></div>
+    <div>最近更新于 ${label}（上海时间）</div>
+    ${sources.map(s=>`<div class="source-row"><span>${s.id==='ccusage'?'ccusage':'DeepSeek Harness'}</span><b>${fmt(s.tokens)}</b></div>`).join('')}
+    <p>以上为全部日期的本机用量，按上海自然日统计。${harness?.unquantifiedResponses?`Harness 有 ${harness.unquantifiedResponses} 条回复缺少用量，未计入。`:''}</p>
+    <p>${geminiTokens?`Gemini 已计入 ${fmt(geminiTokens)} tokens。Antigravity 的型号按本机记录识别。`:'暂无可识别的 Gemini 用量。'} 网页对话、远端或独立 API 若无本机用量记录，无法统计。</p>`;
+}
+el('usageRefresh').onclick=()=>{
+  if(!window.webkit?.messageHandlers?.tokenAction){window.location.reload();return;}
+  renderUsageFreshness({state:'refreshing'});sendAction('refresh');
+};
+window.refreshTokenUsage=(next,status={})=>{
+  if(!next||!Array.isArray(next.daily)||!Array.isArray(next.modelTotals))return false;
+  const allSelected=state.lines.size===LINE_ORDER.length;
+  const rawSelection=[...state.lines].flatMap(id=>LINE_META[id].members);
+  const {metadata={},kpi={}}=next;
+  Object.assign(D,next,{metadata,kpi});window.TOKEN_DATA=D;
+  indexModels();
+  state.lines=new Set(state.solo?byFamily(state.solo):allSelected?LINE_ORDER:rawSelection.map(m=>modelToId[m]).filter(Boolean));
+  allDates.splice(0,allDates.length,...D.daily.map(d=>d.date));
+  updatePeriod();render();renderUsageFreshness(status);
+  return {refreshedAt:D.metadata?.refreshedAt||'',latestDate:allDates.at(-1)||'',totalTokens:D.kpi?.totalTokens||0,
+    models:ALL_MODELS.length,from:state.from,to:state.to,status:status.state||'',daily:D.daily.slice(-3).map(d=>({date:d.date,models:d.models})),
+    selection:selectionSummary(),
+    ranking:{totalText:fmt(summary.total),scopeText:el('rankingScope').textContent,gemini:summary.groups.find(g=>g.f==='Gemini')?.total||0,
+      shareCount:document.querySelectorAll('#shareBar button').length,chartReady:chartEl.clientHeight>0,
+      vendorCount:document.querySelectorAll('#modelList .vhead').length,donutReady:!!vendorChart&&el('vendorChart').clientHeight>0}};
+};
+updatePeriod();render();renderUsageFreshness();
+if(darkMode)darkMode.addEventListener('change',()=>{renderTrend(summary);renderRanking(summary);});
+
+// ── 灵动岛控制台 ──
+function closePopups(){
+  for(const b of document.querySelectorAll('button[aria-controls]')){
+    const panel=el(b.getAttribute('aria-controls'));
+    if(panel.hidden)continue;
+    panel.hidden=true;b.setAttribute('aria-expanded','false');
+    if(panel.id==='console')sendAction('cfg:console:0');
+  }
+}
+for(const b of document.querySelectorAll('button[aria-controls]')){
+  b.onclick=()=>{
+    const panel=el(b.getAttribute('aria-controls')),open=panel.hidden;
+    closePopups();
+    if(!open)return;
+    panel.hidden=false;b.setAttribute('aria-expanded','true');
+    if(panel.id==='console')sendAction('cfg:console:1');
+    if(panel.id==='filters'){el('query').value='';renderChips();el('query').focus();el('chips').scrollTop=0;}
+  };
+}
+document.addEventListener('mousedown',e=>{if(!e.target.closest('.anchor'))closePopups();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePopups();});
+el('selSummary').onclick=()=>el('chipFold').click();
+el('filterDone').onclick=el('consoleDone').onclick=closePopups;
+window.showIslandSettings=()=>{
+  const panel=el('console');
+  if(panel.hidden)el('gear').click();
+  panel.scrollTop=0;
+  return !panel.hidden;
+};
+el('overview').onclick=()=>{closePopups();sendAction('overview');};
+el('windowMinimize').onclick=()=>{closePopups();sendAction('window:minimize');};
+el('windowQuit').onclick=()=>{closePopups();sendAction('window:quit');};
+const send=(k,v)=>sendAction(`cfg:${k}:${v}`);
+const KEYS=['pillL','pillR','pillT','pillB','trigL','trigR','trigT','trigB'];
+const IDS={}; KEYS.forEach(k=>{ IDS[k]=['s'+k[0].toUpperCase()+k.slice(1), 'i'+k[0].toUpperCase()+k.slice(1)]; });
+KEYS.forEach(k=>{
+  const [sid,iid]=IDS[k];
+  const sl=document.getElementById(sid), inp=document.getElementById(iid);
+  sl.oninput=()=>{ inp.value=sl.value; send(k,sl.value); };
+  inp.onchange=()=>{ if(inp.value!==''){ sl.value=inp.value; send(k,inp.value); } };
+});
+// 原生拖动/恢复后回写最新数值（滑杆+数字都同步）
+window.consoleSync=(st)=>{
+  KEYS.forEach(k=>{
+    const [sid,iid]=IDS[k];
+    const sl=document.getElementById(sid), inp=document.getElementById(iid);
+    if(st[k]===undefined) return;
+    if(document.activeElement!==inp){ inp.value=st[k]; sl.value=st[k]; }
+  });
+};
+el('btnReset').onclick=()=>{ send('resetAll','1'); };
+document.querySelector('header').addEventListener('mousedown',e=>{
+  if(!embedded&&!e.target.closest('button,input,.anchor,.dates,.seg'))sendAction('drag');
+});
+</script>
+</body>
+</html>

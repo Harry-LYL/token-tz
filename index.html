@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>用量与时区 · Token &amp; TZSync</title>
+  <meta name="description" content="本机 AI Token 计费看板与双轨出口时区同步工具（macOS / Windows）。" />
+  <style>
+    :root {
+      --bg: #f6f7f9; --surface: #ffffff; --surface-soft: #f0f2f6;
+      --ink: #111827; --ink-2: #4b5563; --muted: #6b7280;
+      --accent: #d96b1f; --accent-hover: #be5814; --accent-soft: rgba(217,107,31,0.10);
+      --border: rgba(17,24,39,0.09); --shadow: 0 20px 50px rgba(15,23,42,0.08);
+      --radius: 20px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1217; --surface: #171b22; --surface-soft: #1e242e;
+        --ink: #f3f4f6; --ink-2: #cbd5e1; --muted: #94a3b8;
+        --accent: #f08437; --accent-hover: #ff984d; --accent-soft: rgba(240,132,55,0.14);
+        --border: rgba(255,255,255,0.09); --shadow: 0 24px 60px rgba(0,0,0,0.45);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--ink); line-height: 1.65; -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { height: 62px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .brand-icon {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #2d8a62, #e07a2f);
+      display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 800;
+    }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 14px; color: var(--ink-2); }
+    .nav-links a:hover { color: var(--accent); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 22px; border-radius: 12px; font-weight: 600; font-size: 14px;
+      transition: transform .18s ease, background .18s ease; cursor: pointer; border: 1px solid transparent;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 10px 24px rgba(217,107,31,0.22); }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-ghost { background: var(--surface); border-color: var(--border); color: var(--ink); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .hero { padding: 64px 0 36px; text-align: center; }
+    .pill {
+      display: inline-flex; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      background: var(--accent-soft); color: var(--accent); margin-bottom: 18px;
+    }
+    h1 { font-size: clamp(30px, 4.8vw, 48px); line-height: 1.15; letter-spacing: -0.025em; font-weight: 800; margin-bottom: 14px; }
+    .lead { max-width: 620px; margin: 0 auto 28px; font-size: 16px; color: var(--ink-2); }
+    .hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 40px; }
+    .preview-shell {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
+      padding: 18px; box-shadow: var(--shadow);
+    }
+    .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 16px; }
+    .tab {
+      padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      background: var(--surface-soft); color: var(--ink-2); border: 0; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: #fff; }
+    .preview-img-wrap {
+      border-radius: 16px; overflow: hidden; background: var(--surface-soft);
+      display: flex; align-items: center; justify-content: center; min-height: 300px;
+    }
+    .preview-img-wrap img { max-width: 100%; max-height: 580px; width: auto; height: auto; display: block; }
+    section { padding: 56px 0; }
+    .sec-title { font-size: 26px; font-weight: 800; margin-bottom: 28px; text-align: center; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 24px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .card-badge {
+      display: inline-block; align-self: flex-start; padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; background: var(--accent-soft); color: var(--accent);
+    }
+    .card h3 { font-size: 18px; font-weight: 700; }
+    .card p { font-size: 14px; color: var(--ink-2); flex: 1; }
+    footer { border-top: 1px solid var(--border); padding: 32px 0 44px; text-align: center; color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#"><span class="brand-icon">TZ</span><span>用量与时区 · Token &amp; TZSync</span></a>
+      <nav class="nav-links">
+        <a href="#download">下载</a>
+        <a href="https://github.com/Harry-LYL/token-tz" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://harry-lyl.github.io/" target="_blank" rel="noopener">主页</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="pill">macOS &amp; Windows 双端发布</div>
+      <h1>本机 AI Token 计费看板<br/>与双轨出口时区同步</h1>
+      <p class="lead">多厂商离线 Token 用量统计、双城市天际线时钟、顶部灵动岛与 15 位状态栏小动物伙伴。</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#download">下载 Mac / Windows 版</a>
+        <a class="btn btn-ghost" href="https://github.com/Harry-LYL/token-tz/releases/tag/v2.0.0" target="_blank" rel="noopener">GitHub Releases</a>
+      </div>
+      <div class="preview-shell">
+        <div class="tabs" id="previewTabs">
+          <button class="tab active" data-src="docs/windows-main.png">主看板（示例）</button>
+          <button class="tab" data-src="docs/windows-island.png">顶部灵动岛（示例）</button>
+          <button class="tab" data-src="docs/windows-tray.png">15 位小动物角色</button>
+        </div>
+        <div class="preview-img-wrap">
+          <img id="previewImg" src="docs/windows-main.png" alt="界面示例" />
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <h2 class="sec-title">下载安装包</h2>
+      <div class="grid-3">
+        <div class="card">
+          <span class="card-badge">macOS · Apple Silicon</span>
+          <h3>用量与时区 一体化版</h3>
+          <p>TokenMenu 7.5.0（M1–M4，macOS 13+）：单屏 Token 看板 + 双城市时钟 + 刘海灵动岛。</p>
+          <a class="btn btn-primary" href="https://github.com/Harry-LYL/token-tz/releases/download/v2.0.0/TokenMenu-7.5.0-macOS-arm64.dmg">下载 macOS DMG</a>
+        </div>
+        <div class="card">
+          <span class="card-badge">macOS · Universal</span>
+          <h3>TZSync 独立时区同步</h3>
+          <p>TZSync 1.10.1（arm64 + x86_64）：独立双轨出口时区守护 + 15 位菜单栏动画伙伴。</p>
+          <a class="btn btn-ghost" href="https://github.com/Harry-LYL/token-tz/releases/download/v2.0.0/TZSync-1.10.1-universal.dmg">下载 Universal DMG</a>
+        </div>
+        <div class="card">
+          <span class="card-badge">Windows 10 / 11 · x64</span>
+          <h3>用量与时区 便携版</h3>
+          <p>TZSync 2.0.0 便携一体化包：Token 看板 + 出口时区同步 + 灵动岛与托盘伙伴，解压双击即用。</p>
+          <a class="btn btn-primary" href="https://github.com/Harry-LYL/token-tz/releases/download/v2.0.0/TZSync-2.0.0-Windows-x64.zip">下载 Windows ZIP</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <a href="https://harry-lyl.github.io/" style="text-decoration:underline;">Harry-LYL</a> · <a href="https://github.com/Harry-LYL/token-tz" style="text-decoration:underline;">GitHub</a>
+    </div>
+  </footer>
+
+  <script>
+    const tabs = document.querySelectorAll('#previewTabs .tab');
+    const img = document.getElementById('previewImg');
+    tabs.forEach(t => t.addEventListener('click', () => {
+      tabs.forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      img.src = t.dataset.src;
+    }));
+  </script>
+</body>
+</html>

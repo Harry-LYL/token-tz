@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="embedded">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>用量与时区</title>
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="workspace.css">
+</head>
+<body>
+<div class="top">
+  <div class="toolbar">
+    <img src="logo.png" alt="" width="30" height="30"><strong>用量与时区</strong>
+    <span class="separator"></span>
+    <button id="health" title="查看出口详情"><span id="healthText">读取中</span></button>
+    <button id="copyIP" title="复制出口 IP" hidden><span></span>
+      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></svg>
+    </button>
+    <span class="spacer"></span>
+    <span id="zoneAge" class="update"></span><span id="usageAge" class="update"></span>
+    <button class="usage-action" id="refreshAll" title="同时更新用量并检查出口 (Ctrl+R)">
+      <svg viewBox="0 0 24 24"><path d="M20 10a8.3 8.3 0 1 0-1.9 7.5M20 4v6h-6"/></svg><span>全部刷新</span>
+    </button>
+    <button id="settings" aria-label="设置" title="设置 (Ctrl+,)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M10 2h4l.6 2.4 2.1.9 2.1-1.2 2.9 2.9-1.3 2.1.9 2.1 2.1.6v1.7l-2.2.7-.9 2.1 1.2 2.1-2.8 2.8-2.1-1.2-2.1.9L14 23h-4l-.6-2.3-2-.9-2.1 1.2-2.9-2.8 1.2-2.1-.9-2.1-2.1-.6v-2l2.3-.7.9-2.1-1.2-2.1 2.8-2.8 2.1 1.2 2.1-.8Z"/></svg>
+    </button>
+  </div>
+  <section class="overview">
+    <div class="timecard exit" id="exitCard">
+      <div class="art" aria-hidden="true"></div>
+      <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>出口 · <span>—</span><small></small></h2>
+      <div class="digits"><time>--:--</time><span></span></div><p>等待检查</p>
+    </div>
+    <div class="timecard home" id="homeCard">
+      <div class="art" aria-hidden="true"></div>
+      <h2><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>本地 · <span>—</span><small></small></h2>
+      <div class="digits"><time>--:--</time><span></span></div><p>—</p>
+    </div>
+    <div class="metrics">
+      <div id="total"><span>所选用量</span><b>—</b><small>正在读取</small></div>
+      <div id="avg"><span>日均用量</span><b>—</b><small>—</small></div>
+    </div>
+  </section>
+</div>
+<div class="wrap">
+  <header>
+    <div class="filters" id="tokenFilters">
+      <div class="seg" id="seg">
+        <button data-d="1">今日</button>
+        <button data-d="7">近 7 天</button>
+        <button data-d="14">近 14 天</button>
+        <button data-d="month">本月</button>
+        <button data-d="30">近 30 天</button>
+        <button data-d="90">近 90 天</button>
+        <button data-d="0">全部</button>
+      </div>
+      <div class="dates">
+        <input type="date" id="from" aria-label="开始日期"> 至 <input type="date" id="to" aria-label="结束日期">
+      </div>
+
+    </div>
+  </header>
+
+  <div class="usage-bar">
+    <div class="filter-strip">
+      <div class="anchor">
+        <button id="chipFold" aria-expanded="false" aria-controls="filters">
+          <svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg>
+          模型筛选<svg class="chev" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg>
+        </button>
+      <div class="pop" id="filters" hidden>
+        <div class="filter-top">
+          <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="query" type="search" aria-label="搜索厂商或型号" placeholder="搜索厂商或型号"></label>
+          <button class="text-action" id="selectAll">全选</button><button class="text-action" id="clearAll">清空</button>
+        </div>
+        <div id="chips"></div>
+        <div class="model-actions"><span id="selectionCount"></span><button class="text-action" id="onlyFound" hidden>仅看搜索结果</button><button id="filterDone" class="btn">完成</button></div>
+      </div>
+    </div>
+
+      <button id="selSummary" title="查看已选型号"></button>
+      <button class="text-action" id="resetFilters" hidden>恢复全部</button>
+    </div>
+    <div class="usage-status">
+      <div class="anchor">
+        <button class="status" id="sourceToggle" aria-label="查看数据来源和更新时间" aria-expanded="false" aria-controls="sources" title="查看数据来源和更新时间"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button>
+        <div class="pop" id="sources" hidden></div>
+      </div>
+    </div>
+  </div>
+<main class="main">
+  <section class="card">
+    <div class="chart-head"><h2><span id="chartTitle">每日用量</span><small id="chartHint">点击厂商筛选，悬停查看明细</small><button id="focusDays" class="text-action" hidden></button></h2>
+      <div class="seg" id="grain" aria-label="汇总周期">
+        <button data-grain="day" class="on">按日</button><button data-grain="week">按周</button><button data-grain="month">按月</button>
+      </div>
+    </div>
+    <div id="chartKeys" aria-label="按厂商快速筛选"></div>
+    <div class="chart-area">
+      <div id="dailyChart" class="chart" role="img" aria-label="按厂商堆叠的用量趋势"></div>
+      <div id="noData" class="empty" hidden><span id="blankHint">当前筛选范围内没有用量</span><button class="text-action" id="resetAll">重置筛选</button></div>
+    </div>
+  </section>
+    <div class="card ranking-card" aria-label="模型用量分布与排行">
+      <div class="ranking-heading"><h2>模型排行</h2><span class="ranking-scope" id="rankingScope">筛选范围内</span></div>
+      <div id="shareBar" role="group" aria-label="厂商用量占比，点击单独查看"></div>
+      <div class="ranking-labels"><span>厂商 / 型号</span><span>用量 · 占比</span></div>
+      <div class="model-list" id="modelList"></div>
+      <div class="ranking-footnote"><span>点击厂商展开型号</span><span>K 千 · M 百万 · B 十亿</span></div>
+    </div>
+</main>
+</div>
+<dialog id="preferences" aria-labelledby="prefTitle">
+  <div class="prefTop"><strong id="prefTitle">设置</strong><button id="done" type="button">完成</button></div>
+  <nav class="tabs" aria-label="设置分类">
+    <button data-tab="general">时区与用量</button><button data-tab="style">托盘与灵动岛</button><button data-tab="history">检查记录</button>
+  </nav>
+  <section id="general" class="tab">
+    <div class="prefRow"><label>代理出口</label><span id="route"></span><button data-act="refreshZone">检查出口</button></div>
+    <p id="zoneMessage"></p>
+    <div class="prefRow"><label for="port">本机 HTTP 代理</label><span>127.0.0.1</span>
+      <form data-numeric="port"><input id="port" type="number" min="1" max="65535" required><button>应用</button></form>
+    </div>
+    <div class="prefRow"><label for="interval">检查间隔（秒）</label>
+      <form data-numeric="interval"><input id="interval" type="number" min="60" max="3600" required><button>应用</button></form>
+    </div>
+    <div class="prefRow"><label for="clock">本地时钟</label><select id="clock" data-set="clock"></select></div>
+    <hr>
+    <div class="prefRow"><label for="auto">让 Windows 时区跟随出口</label><input type="checkbox" id="auto" data-set="auto" role="switch"></div>
+    <p id="systemName"></p>
+    <p>默认只读取出口。开启后，连续两次验证通过才会更改 Windows 系统时区，会影响整台电脑。关闭后可手动还原。</p>
+    <div class="prefRow"><button data-act="terminal" title="新命令窗口中的程序可读取 TZ 和代理环境变量">打开出口时区命令行</button>
+      <button data-act="restore">还原原时区</button></div>
+    <p>命令行仅影响从中启动且支持 TZ 和代理环境变量的程序。</p>
+    <hr>
+    <div class="prefRow"><label>本机 Token 用量</label><span>上海时间 · 每 5 分钟</span><button data-act="refreshUsage">刷新用量</button></div>
+    <p id="usageMessage"></p>
+  </section>
+  <section class="tab" id="style" hidden>
+    <div class="prefRow"><label for="pet">托盘样式</label><select id="pet" data-set="pet"></select></div>
+    <div id="cast" role="group" aria-label="选择固定托盘样式"></div>
+    <p id="castHint">随机出场时，14 只小动物和一个笑脸每轮各出现一次。</p>
+    <div class="prefRow"><label for="gentle">轻柔动作</label><input id="gentle" type="checkbox" role="switch" data-set="gentle"></div>
+    <hr>
+    <div class="prefRow"><label for="island">屏幕顶部灵动岛</label><input id="island" type="checkbox" role="switch" data-set="island"></div>
+    <p>鼠标移到屏幕上沿附近，停稳约 0.3 秒后单击胶囊查看摘要。全屏、浏览器贴顶时请按住 Alt 移入并点击。</p>
+    <div class="screenShape"><div id="islandPreview"></div></div>
+    <div class="prefRow"><label for="islandOffset">横向偏移</label>
+      <input id="islandOffset" type="range" min="-480" max="480" step="1">
+      <output for="islandOffset" id="offsetText"></output><button id="recenter">居中</button>
+    </div>
+    <hr>
+    <div class="prefRow"><label for="startup">登录 Windows 后自动启动</label><input type="checkbox" id="startup" role="switch" data-set="startup"></div>
+    <p>关闭主窗口后仍会定时采集用量并检查出口。可从托盘菜单退出应用。</p>
+  </section>
+  <section class="tab" id="history" hidden>
+    <div class="prefRow"><label>最近检查</label><span>按本地时钟显示</span><button data-act="refreshZone">检查出口</button></div>
+    <ol id="historyList"></ol>
+  </section>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<script src="echarts.min.js"></script>
+<script src="shared.js"></script>
+<script src="skyline.js"></script>
+<script src="dashboard.js"></script>
+<script src="workspace.js"></script>
+</body>
+</html>

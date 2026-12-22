@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>今日用量</title>
+<style>
+*{margin:0;box-sizing:border-box}
+body{background:transparent;overflow:hidden}
+button{display:flex;align-items:center;justify-content:center;gap:7px;width:100vw;height:100vh;color:white;border:1px solid #ffffff35;
+  font:12px "Segoe UI","Microsoft YaHei UI",sans-serif;background:#191a20;border-radius:99px;cursor:pointer;user-select:none}
+button:hover{background:#28272d}
+svg{width:14px;height:14px;fill:none;stroke:#ffaa6e;stroke-width:2.6;stroke-linecap:round}
+span{color:#d1d5de}
+b{font-weight:650;font-variant-numeric:tabular-nums;max-width:72px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+</style>
+<script src="shared.js" defer></script>
+<script src="pill.js" defer></script>
+</head>
+<body>
+<button aria-label="查看灵动岛摘要">
+<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 14V9M9 14V3M15 14V6"/></svg>
+<span>今日</span><b>—</b>
+</button>
+</body></html>

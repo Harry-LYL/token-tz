@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>用量与时区 · Windows 使用说明</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#1d2c42;font:16px/1.75 "Segoe UI","Microsoft YaHei UI",sans-serif}
+main{max-width:860px;margin:40px auto 80px;padding:0 24px}header{display:flex;gap:20px;align-items:center;margin:34px 0 20px}
+h1{font-size:32px;margin:0;line-height:1.3}h2{margin:0 0 10px;font-size:20px}p{margin:8px 0}header p,small,footer{color:#58718f}header img{width:84px;height:84px}section{background:white;border:1px solid #dbe4ef;border-radius:18px;margin-bottom:16px;padding:22px 27px}
+code{font: .96em Consolas,monospace;color:#1d5599;word-break:break-word}a{color:#175eaf}strong{color:#155b53}
+.pets{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}.pets img{width:39px;height:39px}
+ol{padding-left:1.4em;margin:0}li{padding:4px}footer{font-size:14px;margin:25px auto}
+</style>
+<main>
+<header><img src="resources/app/icons/mark128.png" alt=""><div><h1>用量与时区</h1><p>TZSync 2.0.0　·　Windows 10 / 11 x64 便携预览版</p></div></header>
+<section><h2>第一次打开</h2>
+<ol><li>将整个 ZIP 解压到固定目录，双击猫咪时钟图标的 <strong>TZSync.exe</strong>。请保留同目录的 DLL、locales 和 resources。程序未签名，运行前请核对来源与压缩包校验值。</li>
+<li>打开右上角齿轮，核对本机 HTTP 或混合代理端口，默认 <code>127.0.0.1:1082</code>。点「全部刷新」。没有代理时仍可看本机用量和本地钟。</li>
+<li>关掉看板后，点击任务栏右侧的小动物重新打开。找不到图标时展开托盘隐藏图标。右键可刷新、切换角色、查看近七天用量或退出。</li></ol>
+<p><small>如果已使用旧版 Windows TZSync 并开启过跟随，先在旧版还原时区、关闭其自动启动并退出。两个版本的还原点互相独立。</small></p>
+</section>
+<section><h2>让小动物轮流出场</h2>
+<div class="pets"><img src="resources/app/icons/cat-0-4.png" alt=""><img src="resources/app/icons/puppy-0-4.png" alt=""><img src="resources/app/icons/bunny-0-4.png" alt=""><img src="resources/app/icons/panda-0-4.png" alt=""><img src="resources/app/icons/chick-0-4.png" alt=""><img src="resources/app/icons/whale-0-4.png" alt=""><img src="resources/app/icons/seal-0-4.png" alt=""><img src="resources/app/icons/octopus-0-4.png" alt=""><img src="resources/app/icons/smile-0-4.png" alt=""><img src="resources/app/icons/hamster-0-4.png" alt=""><img src="resources/app/icons/magicCat-0-4.png" alt=""><img src="resources/app/icons/fox-0-4.png" alt=""><img src="resources/app/icons/penguin-0-4.png" alt=""><img src="resources/app/icons/otter-0-4.png" alt=""><img src="resources/app/icons/owl-0-4.png" alt=""></div>
+<p>默认每轮 15 位各来一次，每位约 8 秒。齿轮里的「托盘与灵动岛」可预览动作、固定喜欢的角色、减少动作或改用昼夜图标。地区码和时间在托盘提示里。</p>
+<p>在主屏上沿中央稍下方停稳约 0.3 秒，点黑色胶囊展开摘要。鼠标顶到最上沿或拖动时不会触发。浏览器贴顶或全屏时按住 <b>Alt</b> 移入并点击。也可从托盘右键进入。点「打开主窗口」看完整趋势，按 Esc 或点外部收起。</p>
+</section>
+<section><h2>双钟与系统时区</h2>
+<p>本地钟默认上海，可单独调整。出口钟默认每 60 秒经指定本机代理检查 ChatGPT 与时区服务，支持新加坡、日本、韩国。<strong>默认只读</strong>，不会修改 Windows 时区、代理规则或订阅。</p>
+<p>出现「仅供参考」表示检测服务的出口 IP 与 ChatGPT 不同。检查代理分流，确保 <code>chatgpt.com</code> 和 <code>api.ip.sb、ipwho.is、get.geojs.io、ipapi.co、ipinfo.io</code> 走同一出口。此时不允许跟随或打开出口命令行。</p>
+<p>仅想让个别工具跟随时，可在核验成功后 90 秒内打开「出口时区命令行」。只影响从新窗口启动且识别 TZ 与代理环境变量的程序。浏览器可以打开<a href="tz-test.html">离线验证页</a>查看实际时区。</p>
+<p>「让 Windows 时区跟随出口」需要单独确认。连续两次验证通过后，程序才尝试写入系统时区。此操作会影响整台电脑，包括任务栏时钟。首次写入前会保存原时区。关闭开关或退出程序不会自动还原，<strong>恢复请点「还原原时区」</strong>。系统权限不足或时区已被其他程序更改时，请核对 Windows 日期和时间设置。</p>
+</section>
+<section><h2>用量统计与维护</h2>
+<p>每 5 分钟离线读取这台电脑上受支持的本地记录，按上海自然日汇总。可按日期、厂商和型号筛选。浏览器中没有本机记录的对话不会计入。首次使用没有记录时显示空白，刷新失败保留已有汇总。无需输入 API 密钥。</p>
+<p>如提示缺少运行库，前往<a href="https://learn.microsoft.com/zh-cn/cpp/windows/latest-supported-vc-redist?view=msvc-170">微软官方页面</a>安装 <a href="https://aka.ms/vc14/vc_redist.x64.exe">Visual C++ v14 x64 运行库</a>，然后重新刷新。</p>
+<p>偏好、历史、汇总和还原点保存在 <code>%APPDATA%\TZSyncWindows\Data</code>。个人记录不随便携目录移动。更新前先退出旧程序。若开启过登录启动，移动目录前请先关闭该选项，再在新位置开启。</p>
+<p>移除前先还原时区、关闭登录启动、从托盘退出，再删除解压目录。确认不再需要本地历史和还原点后，才可移除 <code>%APPDATA%\TZSyncWindows</code>。</p></section>
+<footer>本包不包含账号、订阅、密钥或任何人的历史用量。出网仅用于出口和时区检查。内含 Electron、ECharts、Koffi 与 ccusage，各组件许可随包提供。此预览版尚未在原生 Windows 电脑完成整机验证。</footer>
+</main></html>

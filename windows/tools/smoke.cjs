@@ -1,0 +1,88 @@
+'use strict';
+// Run with the desktop Electron runner against a staged resources/app tree.
+const {app,BrowserWindow,Tray,dialog,nativeTheme}=require('electron');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(process.argv[2]),out=path.resolve(process.argv[3]);
+fs.mkdirSync(out,{recursive:true});
+app.setPath('appData',fs.mkdtempSync(path.join(out,'isolated-')));
+const usage=require(path.join(root,'usage/collector.cjs'));
+const zone=require(path.join(root,'engine/engine.cjs'));
+const test={zone:'Asia/Tokyo',verified:true,country:'JP',ip:'203.0.113.18',system:'China Standard Time',
+  detail:'出口已核验。',checkedAt:Date.now(),error:'',history:[]};
+zone.createEngine=()=>({getState:()=>test,check:async()=>test,invalidate(){}});
+const sample=usage.readCached({dataDir:app.getPath('appData')});
+const day=n=>new Date(Date.now()+28800000-n*86400000).toISOString().slice(0,10);
+const source={'gpt-5.4':1723000,'claude-opus-4-6':1011000,'kimi-k2.5':198100,'deepseek-v3.2':554000,'gemini-3-pro':739200};
+const mult=[.42,.18,.87,.6,.44,.84,.53,.97,.19];
+const daily=Array.from({length:30},(_,i)=>({date:day(29-i),
+  models:Object.fromEntries(Object.entries(source).map(([k,v],j)=>[k,Math.round(v*mult[(i+3*j)%9])]))}));
+const modelTotals=Object.keys(source).map(model=>({model,tokens:daily.reduce((s,d)=>s+d.models[model],0)}));
+const totalTokens=modelTotals.reduce((s,m)=>s+m.tokens,0);
+let calls=0;
+usage.collect=async()=>{
+  if (!calls++) return sample;
+  return {status:{state:'success'},data:{...sample.data,daily,modelTotals,kpi:{totalTokens},
+    metadata:{refreshedAt:new Date().toISOString(),sources:[{id:'ccusage',tokens:totalTokens}]}}};
+};
+nativeTheme.themeSource='light';
+let activeTray,frames=0;
+const set=Tray.prototype.setImage;
+Tray.prototype.setImage=function (img) {activeTray=this;frames++;return set.call(this,img);};
+dialog.showErrorBox=(title,message)=>{console.error(title,message);app.exit(3);};
+dialog.showMessageBox=async()=>({response:0});
+const messages=[];
+app.on('web-contents-created',(_,web)=>{
+  web.on('console-message',d=>{if (d.level==='error') messages.push(d.message);});
+});
+const wait=n=>new Promise(r=>setTimeout(r,n));
+const shot=async(w,name)=>fs.writeFileSync(path.join(out,name+'.png'),(await w.webContents.capturePage()).toPNG());
+const win=name=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/'+name+'.html'));
+const evaluate=(w,src)=>w.webContents.executeJavaScript(src,true);
+setTimeout(()=>{console.error('smoke timeout',messages);app.exit(2);},30000);
+require(path.join(root,'main.cjs'));
+app.whenReady().then(async()=>{
+  for (let i=0;i<60&&(!win('index')||win('index').webContents.isLoading());++i) await wait(100);
+  const a=win('index');
+  assert(a && activeTray);
+  await wait(450);
+  const get=()=>evaluate(a,'window.tz.get()');
+  const act=(name,payload)=>evaluate(a,'window.tz.action('+JSON.stringify(name)+','+JSON.stringify(payload??null)+')');
+  assert.equal((await get()).pets.length,17);
+  assert.equal((await get()).data.daily.length,0);
+  assert.equal(await evaluate(a,'typeof require'),'undefined');
+  await shot(a,'empty');
+  assert.equal((await act('refresh')).ok,true);
+  assert.equal((await get()).data.daily.length,30);
+  assert.equal((await act('settings',{port:65536})).ok,false);
+  assert.equal((await act('settings',{auto:true})).ok,false);
+  assert.equal((await get()).settings.auto,false);
+  assert.equal((await act('settings',{pet:'cat',interval:120})).ok,true);
+  assert.equal((await get()).settings.pet,'cat');
+  await wait(1050);
+  await shot(a,'dashboard');
+  assert((await evaluate(a,'document.body.innerText')).includes('东京'));
+  await evaluate(a,"document.getElementById('settings').click()");
+  await wait(250);
+  assert(await evaluate(a,"document.querySelector('dialog').open"));
+  await shot(a,'settings');
+  await evaluate(a,"document.getElementById('done').click()");
+  await act('showIsland');
+  await wait(500);
+  const b=win('island');
+  assert(!a.isVisible()&&b.isVisible());
+  assert.equal((await evaluate(b,"window.tz.action('settings',{pet:'owl'})")).ok,false);
+  await shot(b,'island');
+  await evaluate(b,"window.tz.action('open')");
+  await wait(300);
+  assert(a.isVisible()&&!b.isVisible());
+  a.close();
+  assert(!a.isVisible()&&!a.isDestroyed());
+  activeTray.emit('click');
+  await wait(300);
+  assert(a.isVisible());
+  assert(frames>2);
+  assert.deepEqual(messages,[]);
+  console.log('PASS Electron smoke: IPC, sandbox, empty, refresh, chart, prefs, confirmation cancel, island, close, tray, frames',frames);
+  app.quit();
+}).catch(err=>{console.error(err,messages);app.exit(1);});

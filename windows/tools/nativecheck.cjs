@@ -1,0 +1,20 @@
+const path=require('node:path');
+const fs=require('node:fs');
+const base=path.resolve('resources/app');
+const requireApp=require('module').createRequire(path.join(base,'main.cjs'));
+console.log('Execution',process.platform,process.arch,process.versions.node);
+const ffi=requireApp('koffi');
+console.log('Native bridge',ffi.version);
+const user=ffi.load('user32.dll');
+const key=user.func('int16_t __stdcall GetAsyncKeyState(int)');
+const foreground=user.func('void * __stdcall GetForegroundWindow()');
+const getRect=user.func('int __stdcall GetWindowRect(void *, void *)');
+const getClass=user.func('int __stdcall GetClassNameW(void *, void *, int)');
+console.log('Windows API probe',typeof key(18),typeof foreground(),typeof getRect,typeof getClass);
+const collector=requireApp('./usage/collector.cjs');
+const dataDir='C:/tztest';
+fs.mkdirSync(dataDir,{recursive:true});
+collector.collect({dataDir}).then(result=>{
+ console.log('Collector',result.status.state,result.status.errorCode,result.data.daily.length,result.data.kpi.totalTokens);
+ if (result.data.kpi.totalTokens!==174)process.exitCode=1;
+});

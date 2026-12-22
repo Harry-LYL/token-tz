@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>TZSync · 检查浏览器时区</title>
+<style>
+body{color:#183241;background:#f2f6f7;font:16px/1.75 "Segoe UI","Microsoft YaHei UI",sans-serif;margin:0}
+main{max-width:670px;padding:6vh 5vw;margin:auto}h1{font-size:28px;line-height:1.3;margin:.5em 0}
+p,dt{color:#4b6171}.tag{color:#076959;letter-spacing:1px;font-weight:600}section{padding:24px;margin:24px 0;background:white;border-radius:16px}
+dl{margin:24px 0;display:grid;grid-template-columns:8em 1fr;gap:12px 0}
+dd{margin:0;overflow-wrap:anywhere}b{font-size:20px}select{padding:8px 12px;border-radius:6px;border:1px solid #ABC;background:white;color:inherit;font-size:inherit}
+output{background:#dff4ef;color:#006458;display:block;padding:14px;border-radius:8px}
+.bad{background:#fff0df;color:#924509}small{display:block;color:#476072}
+@media(max-width:490px){dl{display:block}dd{margin:0 0 12px}section{padding:14px}}
+</style>
+<main>
+<div class="tag">TZSync　/　离线检测</div>
+<h1>浏览器读到了哪个时区？</h1>
+<p>选择要对照的时区。此页在本地读取浏览器的时间信息，无需联网。</p>
+<section>
+<label for="expect">目标时区　</label>
+<select id="expect">
+<option>Asia/Singapore</option><option>Asia/Tokyo</option><option>Asia/Seoul</option><option>Asia/Shanghai</option>
+</select>
+<dl><dt>浏览器时区</dt><dd><b id="actual"></b></dd>
+<dt>浏览器本地时间</dt><dd id="wall"></dd>
+<dt>UTC 偏移</dt><dd id="offset"></dd>
+<dt>北京时间</dt><dd id="home"></dd></dl>
+<output id="verdict" aria-live="polite"></output>
+</section>
+<small>北京与新加坡的时钟数字可能相同。此处检查 Intl 时区 ID，不检验代理节点、账号或其他应用。浏览器忽略 TZ 时，在独立命令行中出现不同结果是正常的。</small>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+const selector=byId("expect");
+const q=new URLSearchParams(location.search).get("expect");
+if(Array.from(selector.options).some(o=>o.value===q))selector.value=q;
+const home=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyle:'medium',timeStyle:'medium',hourCycle:'h23'});
+function draw(){
+  const n=new Date(),id=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offset=-n.getTimezoneOffset(),m=Math.abs(offset);
+  byId("actual").textContent=id;
+  byId("wall").textContent=n.toLocaleString("zh-CN",{hour12:false});
+  byId("offset").textContent="UTC"+(offset>=0?"+":"−")+String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+  byId("home").textContent=home.format(n);
+  const ok=id===selector.value, verdict=byId("verdict");
+  const message=ok?"一致，浏览器当前报告 "+id:"不一致，目标为 "+selector.value+"，浏览器报告 "+id;
+  if(verdict.textContent!==message){verdict.textContent=message;verdict.className=ok?"":"bad"}
+}
+draw();selector.addEventListener("change",draw);setInterval(draw,1000);
+</script>
+</html>
