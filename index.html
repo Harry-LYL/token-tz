@@ -27,21 +27,21 @@
       background: var(--bg); color: var(--ink); line-height: 1.65; -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
     header {
       position: sticky; top: 0; z-index: 40;
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       background: color-mix(in srgb, var(--bg) 82%, transparent);
       border-bottom: 1px solid var(--border);
     }
-    .nav { height: 62px; display: flex; align-items: center; justify-content: space-between; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .nav { height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; white-space: nowrap; }
     .brand-icon {
-      width: 28px; height: 28px; border-radius: 8px;
+      width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
       background: linear-gradient(135deg, #2d8a62, #e07a2f);
       display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 800;
     }
-    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 14px; color: var(--ink-2); }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 14px; color: var(--ink-2); }
     .nav-links a:hover { color: var(--accent); }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -53,32 +53,42 @@
     .btn-primary:hover { background: var(--accent-hover); }
     .btn-ghost { background: var(--surface); border-color: var(--border); color: var(--ink); }
     .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
-    .hero { padding: 64px 0 36px; text-align: center; }
+    .hero { padding: 56px 0 36px; text-align: center; }
     .pill {
       display: inline-flex; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
       background: var(--accent-soft); color: var(--accent); margin-bottom: 18px;
     }
-    h1 { font-size: clamp(30px, 4.8vw, 48px); line-height: 1.15; letter-spacing: -0.025em; font-weight: 800; margin-bottom: 14px; }
+    h1 { font-size: clamp(28px, 4.8vw, 48px); line-height: 1.18; letter-spacing: -0.025em; font-weight: 800; margin-bottom: 14px; }
     .lead { max-width: 620px; margin: 0 auto 28px; font-size: 16px; color: var(--ink-2); }
-    .hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 40px; }
+    .hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 36px; }
     .preview-shell {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
-      padding: 18px; box-shadow: var(--shadow);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
+      padding: 14px; box-shadow: var(--shadow); width: 100%; overflow: hidden;
     }
-    .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 16px; }
+    .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 14px; }
     .tab {
       padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
       background: var(--surface-soft); color: var(--ink-2); border: 0; cursor: pointer;
+      transition: background .15s ease, color .15s ease;
     }
     .tab.active { background: var(--accent); color: #fff; }
     .preview-img-wrap {
-      border-radius: 16px; overflow: hidden; background: var(--surface-soft);
-      display: flex; align-items: center; justify-content: center; min-height: 300px;
+      border-radius: 14px; overflow: hidden; background: var(--surface-soft);
+      width: 100%;
     }
-    .preview-img-wrap img { max-width: 100%; max-height: 580px; width: auto; height: auto; display: block; }
-    section { padding: 56px 0; }
-    .sec-title { font-size: 26px; font-weight: 800; margin-bottom: 28px; text-align: center; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+    .preview-slide {
+      display: none;
+      width: 100%;
+      height: auto;
+      max-height: 600px;
+      object-fit: contain;
+    }
+    .preview-slide.active {
+      display: block;
+    }
+    section { padding: 52px 0; }
+    .sec-title { font-size: 26px; font-weight: 800; margin-bottom: 26px; text-align: center; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
       padding: 24px; display: flex; flex-direction: column; gap: 12px;
@@ -115,12 +125,14 @@
       </div>
       <div class="preview-shell">
         <div class="tabs" id="previewTabs">
-          <button class="tab active" data-src="docs/windows-main.png">主看板（示例）</button>
-          <button class="tab" data-src="docs/windows-island.png">顶部灵动岛（示例）</button>
-          <button class="tab" data-src="docs/windows-tray.png">15 位小动物角色</button>
+          <button type="button" class="tab active" data-target="slide-main">主看板（示例）</button>
+          <button type="button" class="tab" data-target="slide-island">顶部灵动岛（示例）</button>
+          <button type="button" class="tab" data-target="slide-tray">15 位小动物角色</button>
         </div>
         <div class="preview-img-wrap">
-          <img id="previewImg" src="docs/windows-main.png" alt="界面示例" />
+          <img id="slide-main" class="preview-slide active" src="docs/windows-main.png" alt="主看板示例" />
+          <img id="slide-island" class="preview-slide" src="docs/windows-island.png" alt="顶部灵动岛示例" />
+          <img id="slide-tray" class="preview-slide" src="docs/windows-tray.png" alt="15 位小动物角色设置" />
         </div>
       </div>
     </section>
@@ -158,11 +170,13 @@
 
   <script>
     const tabs = document.querySelectorAll('#previewTabs .tab');
-    const img = document.getElementById('previewImg');
+    const slides = document.querySelectorAll('.preview-slide');
     tabs.forEach(t => t.addEventListener('click', () => {
       tabs.forEach(x => x.classList.remove('active'));
+      slides.forEach(s => s.classList.remove('active'));
       t.classList.add('active');
-      img.src = t.dataset.src;
+      const target = document.getElementById(t.dataset.target);
+      if (target) target.classList.add('active');
     }));
   </script>
 </body>
